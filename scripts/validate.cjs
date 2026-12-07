@@ -36,7 +36,7 @@ for (const content of manifest.content_scripts) {
 assert.equal(manifest.content_scripts[0].run_at, "document_start");
 assert.deepEqual(manifest.content_scripts[0].css, ["content/reverseThreads.css", "content/messageList.css", "content/labelOrder.css", "content/labelReminders.css", "content/messageZoom.css", "shared/theme.css", "content/appleMail.css", "content/autoPaging.css"]);
 assert.equal(manifest.content_scripts[1].run_at, "document_idle");
-assert.deepEqual(manifest.content_scripts[1].js, [...manifest.content_scripts[0].js, "content/autoBcc.js", "content/autoBccStart.js"],
+assert.deepEqual(manifest.content_scripts[1].js, [...manifest.content_scripts[0].js, "content/vendor/jspdf.umd.min.js", "content/autoBcc.js", "content/autoBccStart.js"],
   'Idle startup must include its early dependencies in the same order');
 assert.deepEqual(manifest.content_scripts[1].css, manifest.content_scripts[0].css,
   'Idle recovery must include the same local styles');
@@ -53,7 +53,7 @@ assert.ok(!/\son\w+\s*=/i.test(html), "No inline event handlers");
 for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (/^https:\/\/gmail-pro\.netlify\.app\/(?:support|privacy|terms|subscription-help)$/.test(match[1])) continue;
   assert.ok(!/^(?:[a-z]+:|\/\/)/i.test(match[1]), "Popup resources must be local");
-  references.push(path.join("popup", match[1]));
+  references.push(path.join("popup", match[1].split("#", 1)[0]));
 }
 for (const relative of references) {
   const file = path.resolve(root, relative);
@@ -78,6 +78,12 @@ for (const directory of ["background", "shared", "content", "popup", "tests"]) {
     } else if (directory === 'background' && file === 'billing.js') {
       assert.ok(!/\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|setInterval|eval)\s*\(/.test(source));
       assert.ok(source.includes("config.apiOrigin + '/api/billing/'"), 'Worker requests are scoped to our billing service');
+    } else if (directory === 'content' && file === 'threadPdf.js') {
+      assert.ok(!/\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|setInterval|eval)\s*\(/.test(source));
+      assert.equal([...source.matchAll(/\bfetch\s*\(/g)].length, 1);
+      assert.ok(source.includes('new URL(accountPath, gmail)') &&
+        source.includes('const gmail = "https://mail.google.com"') &&
+        source.includes('mode: "same-origin", redirect: "error"'), 'PDF requests stay in the active Gmail account');
     } else assert.ok(!/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|setInterval|eval)\s*\(/.test(source), `Unexpected networking, polling, or eval in ${file}`);
   }
 }

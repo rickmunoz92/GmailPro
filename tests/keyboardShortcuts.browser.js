@@ -8,7 +8,7 @@
   const discovery=app.reverseThreads;
   const threadStub={currentConversation:()=>currentThread,subscribeConversation:()=>{subscriptions++;return()=>subscriptions--;}};
   app.reverseThreads=threadStub;
-  const composeOff={replyAllShortcutEnabled:false,forwardShortcutEnabled:false,readShortcutEnabled:false,expandShortcutEnabled:false};
+  const composeOff={replyAllShortcutEnabled:false,forwardShortcutEnabled:false,readShortcutEnabled:false,expandShortcutEnabled:false,saveThreadPdfShortcutEnabled:false};
   const actionPress=action=>press(action==='forward'?'f':'r',{shiftKey:true});
   const nativeShortcut=event=>{if(event.metaKey&&event.shiftKey&&event.key.toLowerCase()==='d')discarded++;};
   const key=(value='d',type='keydown',patch={})=>{
@@ -561,12 +561,216 @@
     feature.update({replyAllShortcutEnabled:true,forwardShortcutEnabled:false});actionPress('replyAll');
     assert(!actionPress('forward').defaultPrevented && composeActions.length===2,'independent preferences');
   });
+  function printControl(messageCount = 2) {
+    const shell = conversation();
+    currentThread.heading.dataset.threadPermId = 'thread-f:42';
+    currentThread.heading.textContent = 'Gmail Pro: PDF / test';
+    const button = document.createElement('button');
+    button.setAttribute('aria-label', 'Print all');
+    button.textContent = 'Print all';
+    shell.prepend(button);
+    for (let id = 1; id <= messageCount; id++) {
+      const message = document.createElement('div');
+      message.dataset.messageId = message.dataset.legacyMessageId = String(id);
+      currentThread.list.append(message);
+    }
+    return button;
+  }
+  const messageHtml = text => '<table class="message"><tr><td>Sender</td><td>Mon, Dec 7</td></tr>' +
+    '<tr><td><font class="recipient">To: recipient@example.test</font></td></tr><tr><td>' + text + '</td></tr></table>';
+  const printHtml = (...messages) => '<div class="bodycontainer"><div class="maincontent">' +
+    '<table><tr><td><h1>Gmail Pro: PDF / test</h1></td></tr></table>' + messages.map(messageHtml).join('') + '</div></div>';
+  const longThreadCount = 56;
+  function longPrintableThread() {
+    const messageBody = '<p>' + 'A paragraph of conversation text for the pagination check. '.repeat(72) + '</p>';
+    // Heavy HTML contributes to the download size even when its formatting
+    // contributes no visible text to the PDF.
+    const formatting = '<!-- ' + ' '.repeat(84_000) + ' -->';
+    return printHtml(...Array.from({ length: longThreadCount }, (_, index) =>
+      '<p>Message ' + (index + 1) + ' of ' + longThreadCount + '.</p>' + messageBody + formatting +
+      (index === longThreadCount - 1 ? '<p>Final reply. 全部のメッセージ。</p>' : '')
+    ));
+  }
+  async function pdfStatus(pattern, timeoutMs = 3000) {
+    const deadline = Date.now() + timeoutMs;
+    let text;
+    while (Date.now() < deadline) {
+      text = document.querySelector('.gmail-pro-thread-pdf-notice')?.textContent;
+      if (pattern.test(text || '')) return;
+      await wait(15);
+    }
+    throw Error('Expected PDF status ' + pattern + ', last status ' + text);
+  }
+  await test('PDF shortcut ignores synthetic key presses', () => {
+    printControl();
+    assert(!press('p').defaultPrevented, 'synthetic keystroke passes through');
+    assert(!document.querySelector('.gmail-pro-thread-pdf-notice'), 'no export initiated');
+  });
+  await test('PDF exports the complete printable conversation once, under the selected account', async () => {
+    const button = printControl();
+    const originalFetch = window.fetch, originalUrl = URL.createObjectURL, originalClick = HTMLAnchorElement.prototype.click;
+    let requests = 0, requested, options, blob, filename;
+    window.fetch = async (url, requestOptions) => {
+      requests++;
+      requested = url;
+      options = requestOptions;
+      return new Response(printHtml('First message. ' + 'A printable paragraph. '.repeat(240), 'Collapsed reply 测试'), {
+        headers: { 'Content-Type': 'text/html' }
+      });
+    };
+    URL.createObjectURL = value => { blob = value; return originalUrl(value); };
+    HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+    try {
+      assert(app.threadPdf.save(currentThread, button, '/mail/u/4/'), 'export started');
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/download started/);
+      assert(requests === 1 && requested.origin === 'https://mail.google.com' &&
+        requested.pathname === '/mail/u/4/' && requested.searchParams.get('permthid') === 'thread-f:42', 'same account and thread');
+      assert(options.mode === 'same-origin' && options.redirect === 'error', 'no cross-origin request or redirect');
+      assert(filename === 'Gmail Pro PDF test.pdf' && blob.type === 'application/pdf', 'subject filename and PDF format');
+      const pdf = await blob.text();
+      assert(pdf.startsWith('%PDF-') && /\/Count [2-9]\b/.test(pdf), 'paginated PDF');
+    } finally {
+      window.fetch = originalFetch; URL.createObjectURL = originalUrl; HTMLAnchorElement.prototype.click = originalClick;
+    }
+  });
+  await test('PDF reports blocked and incomplete threads without downloading', async () => {
+    const button = printControl();
+    const originalFetch = window.fetch, originalClick = HTMLAnchorElement.prototype.click;
+    let requests = 0, downloads = 0;
+    window.fetch = async () => {
+      requests++;
+      return new Response(printHtml('Only one message'), { headers: { 'Content-Type': 'text/html' } });
+    };
+    HTMLAnchorElement.prototype.click = () => downloads++;
+    try {
+      assert(app.threadPdf.save(currentThread, null, '/mail/u/4/'), 'missing Print all handled');
+      await pdfStatus(/Print all is unavailable/);
+      assert(requests === 0, 'unprintable conversation is not requested');
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/Gmail provided 1 of 2 printable messages/);
+      assert(requests === 1 && downloads === 0, 'partial response does not produce a download');
+    } finally {
+      window.fetch = originalFetch; HTMLAnchorElement.prototype.click = originalClick;
+    }
+  });
+  await test('PDF uses the signed-in route and retries when Gmail omits grouped replies', async () => {
+    const button = printControl();
+    currentThread.heading.dataset.threadPermId = 'thread-a:r-42';
+    currentThread.heading.dataset.legacyThreadId = '0123456789abcdef';
+    const mailbox = document.createElement('div');
+    mailbox.className = 'Nu tf';
+    mailbox.innerHTML = '<table role="grid"><tr role="row"><td><span role="checkbox" aria-checked="false"></span></td>' +
+      '<td role="gridcell" class="yX"><div class="yW"><span class="bx0">(3)</span></div></td>' +
+      '<td role="gridcell"><div role="link"><span data-thread-id="thread-a:r-42" data-legacy-thread-id="0123456789abcdef"></span></div></td></tr></table>';
+    workspace.prepend(mailbox);
+    const message = currentThread.list.firstElementChild;
+    message.dataset.messageId = 'msg-a:r-5';
+    for (const [account, id, key] of [['8', 'msg-a:r-5', 'otheraccount'], ['4', 'msg-a:r-0', 'wrongmessage'], ['4', 'msg-a:r-5', 'testsession']]) {
+      const link = document.createElement('a');
+      link.href = 'https://mail.google.com/mail/u/' + account + '/?view=lg&ik=' + key + '&permmsgid=' + id;
+      link.textContent = 'View entire message';
+      message.append(link);
+    }
+    const originalFetch = window.fetch, originalClick = HTMLAnchorElement.prototype.click;
+    const requests = [];
+    let downloads = 0;
+    window.fetch = async (url, options) => {
+      requests.push({ url, signal: options.signal });
+      const first = !url.searchParams.has('th');
+      const html = first ? printHtml('First message', 'Second message') :
+        '<title>Work Mail - Gmail Pro: PDF / test</title>' +
+        messageHtml('First message') +
+        '<table class="message"><tr><td>Sender and date</td></tr><tr><td>Second message</td></tr></table>' +
+        messageHtml('Previously grouped reply');
+      return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+    };
+    HTMLAnchorElement.prototype.click = () => downloads++;
+    try {
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/download started/);
+      assert(requests.length === 2 && downloads === 1, 'retry recovers the complete PDF once');
+      const [primary, alternate] = requests;
+      assert(primary.url.searchParams.get('permthid') === 'thread-a:r-42' &&
+        alternate.url.searchParams.get('th') === '0123456789abcdef' && alternate.url.searchParams.get('ui') === '2' &&
+        !alternate.url.searchParams.has('permthid'), 'each route uses its own thread ID');
+      assert(requests.every(({ url }) => url.pathname === '/mail/u/4/' &&
+        url.searchParams.get('ik') === 'testsession'), 'only the matching Gmail message provides the key');
+      assert(primary.signal === alternate.signal, 'shared retrieval deadline');
+    } finally {
+      window.fetch = originalFetch; HTMLAnchorElement.prototype.click = originalClick;
+    }
+  });
+  await test('PDF renders a long thread independently of the Gmail request deadline', async () => {
+    const button = printControl(longThreadCount);
+    const originalFetch = window.fetch, originalTimeout = AbortSignal.timeout, originalClick = HTMLAnchorElement.prototype.click;
+    const oldRequest = new AbortController();
+    let waitLimit, downloads = 0;
+    AbortSignal.timeout = duration => { waitLimit = duration; return oldRequest.signal; };
+    window.fetch = async () => new Response(longPrintableThread(), { headers: { 'Content-Type': 'text/html' } });
+    HTMLAnchorElement.prototype.click = () => downloads++;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('.gmail-pro-thread-pdf-notice')?.textContent.includes('Building PDF')) {
+        oldRequest.abort(new DOMException('Gmail request deadline expired', 'TimeoutError'));
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/download started/, 20_000);
+      assert(waitLimit > 15_000 && oldRequest.signal.aborted && downloads === 1, 'long download and independent rendering');
+    } finally {
+      observer.disconnect();
+      AbortSignal.timeout = originalTimeout; window.fetch = originalFetch; HTMLAnchorElement.prototype.click = originalClick;
+    }
+  });
+  await test('PDF reports a stalled Gmail request and allows a retry', async () => {
+    const button = printControl();
+    const originalFetch = window.fetch, originalTimeout = AbortSignal.timeout, originalClick = HTMLAnchorElement.prototype.click;
+    const deadline = new AbortController();
+    let downloads = 0;
+    AbortSignal.timeout = () => deadline.signal;
+    window.fetch = async (_, { signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    HTMLAnchorElement.prototype.click = () => downloads++;
+    try {
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/Loading the printable thread/);
+      deadline.abort(new DOMException('Gmail request deadline expired', 'TimeoutError'));
+      await pdfStatus(/Gmail took too long/);
+      assert(downloads === 0, 'a stalled request produces no file');
+      AbortSignal.timeout = originalTimeout;
+      window.fetch = async () => new Response(printHtml('First message', 'Second message'), { headers: { 'Content-Type': 'text/html' } });
+      app.threadPdf.save(currentThread, button, '/mail/u/4/');
+      await pdfStatus(/download started/);
+      assert(downloads === 1, 'retry uses a fresh request');
+    } finally {
+      AbortSignal.timeout = originalTimeout; window.fetch = originalFetch; HTMLAnchorElement.prototype.click = originalClick;
+    }
+  });
   await test('start/update/stop deduplicate and release every listener without observers',()=>{
     feature.start(app.settings.defaults);feature.update({appleMailModeEnabled:true});assert(composeLifecycle.listenersActive()===4&&composeLifecycle.observersActive()===0&&subscriptions===1,'four delegated listeners; one shared subscription');feature.update({...composeOff,archiveShortcutEnabled:false,deleteShortcutEnabled:false,sendShortcutEnabled:false,undoShortcutEnabled:false});assert(composeLifecycle.listenersActive()===0&&subscriptions===0,'disabled cleanup');feature.start(app.settings.defaults);feature.stop();assert(!press('o').defaultPrevented&&!press('a').defaultPrevented && !undo().defaultPrevented && !actionPress('replyAll').defaultPrevented,'stopped');
   });
   const failures=reports.filter(x=>x.startsWith('FAIL')).length;
   result.textContent=reports.join('\n')+'\n\n'+(reports.length-failures)+'/'+reports.length+' checks passed.';result.dataset.failures=String(failures);
   workspace.replaceChildren();
+  const manualPdf = document.getElementById('manual-pdf');
+  manualPdf.disabled = false;
+  manualPdf.onclick = () => {
+    setup();
+    printControl(longThreadCount);
+    // The real shortcut observes an account path. Keep the document and route
+    // local and feed the downloader a deterministic response in this fixture.
+    history.replaceState(null, '', '/mail/u/4/');
+    window.fetch = async (_, { signal }) => {
+      await wait(16_000);
+      signal.throwIfAborted();
+      return new Response(longPrintableThread(), { headers: { 'Content-Type': 'text/html' } });
+    };
+    document.getElementById('manual-results').textContent = 'Press Command Shift P to download the sample PDF.';
+    workspace.focus();
+  };
   document.getElementById('manual').disabled=false;
   document.getElementById('manual').onclick=()=>{
     setup();const expand=expansion(conversation());const toast=undoNotice(),host=draft(),read=readToggle(),deletion=deleteControl();

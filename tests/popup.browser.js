@@ -55,6 +55,34 @@
     assert(!bcc.checked && reverse.checked && messageList.checked && byId("apple-mail-mode").checked && byId("appearance-theme").value === "system" && address.value === "" && store.writes === 0, "safe defaults");
     assert(store.listeners.size === 1, "one settings listener");
   });
+  await test("settings sections are expanded by default", () => {
+    assert([...form.querySelectorAll("details")].every(section => section.open), "all preference disclosures open");
+    assert(byId("bcc-title").getClientRects().length > 0, "Auto BCC is visible without expanding a section");
+  });
+  if (new URLSearchParams(location.search).has("bccTab")) {
+    await test("BCC tab opens under the canonical sender URL and focuses the field", () => {
+      assert(!location.hash && history.state?.openBcc === true, "BCC section survives canonical navigation");
+      assert(!form.hidden && !address.matches(":disabled") && document.activeElement === address, "settings are accessible with BCC focused");
+      assert(byId("open-bcc-in-tab").hidden, "tab link is hidden in the BCC tab");
+    });
+  }
+  if (new URLSearchParams(location.search).get("windowType") === "app") {
+    await test("standalone Gmail opens a paste-ready editor and follows saved addresses", () => {
+      const editLink = byId("open-bcc-in-tab");
+      const summary = byId("bcc-address-summary");
+      assert(byId("bcc-address-editor").hidden && !editLink.hidden, "standalone popup offers the tab editor");
+      assert(summary.textContent === "No addresses saved" && editLink.textContent === "Add BCC addresses" && bcc.disabled,
+        "empty list offers address setup first");
+      const longAddress = "channel-" + "a".repeat(51) + "@forwarding.team.example.com";
+      store.emit({ [key("bccAddress")]: "archive@example.com," + longAddress });
+      assert(summary.textContent === "archive@example.com\n" + longAddress &&
+        editLink.textContent === "Edit BCC addresses" && !bcc.disabled, "each saved address and the switch follow sync");
+      assert(getComputedStyle(summary).whiteSpace === "pre-line" && summary.scrollWidth <= summary.clientWidth + 1,
+        "long addresses wrap within the popup");
+      store.emit({ [key("bccAddress")]: "" });
+      assert(summary.textContent === "No addresses saved" && bcc.disabled, "empty synced list restores setup");
+    });
+  }
   await test("floating compose settings default on and save independently", async () => {
     for (const id of ["floating-reply", "floating-reply-all", "floating-forward"]) assert(byId(id).checked, "default on");
     edit(byId("floating-reply-all"), false); await submit();
@@ -133,6 +161,16 @@
     store.emit({[key("deleteShortcutEnabled")]:true});assert(toggle.checked&&save.disabled,"sync applied");
     assert(byId("delete-shortcut-hint").textContent.includes("While typing"),"text editing explained");store.writes=0;
   });
+  await test("Save thread PDF shortcut defaults on, saves independently, and follows sync", async () => {
+    const toggle = byId("save-thread-pdf-shortcut");
+    assert(toggle.checked, "default on");
+    edit(toggle, false); await submit();
+    const saved = await GmailPro.settings.load();
+    assert(!saved.saveThreadPdfShortcutEnabled && saved.forwardShortcutEnabled, "independent save");
+    store.emit({ [key("saveThreadPdfShortcutEnabled")]: true });
+    assert(toggle.checked && save.disabled, "sync applied");
+    store.writes = 0;
+  });
   await test("read toggle shortcut defaults on, saves independently, and follows sync", async () => {
     const toggle=byId("read-shortcut");assert(toggle.checked,"default on");
     edit(toggle,false);await submit();const saved=await GmailPro.settings.load();
@@ -183,6 +221,43 @@
   await test("retry persists the edited address", async () => {
     store.failWrite = false; await submit();
     assert(store.values[key("bccAddress")] === "next@example.com" && save.disabled, "retry saved");
+  });
+  await test("multiple BCC addresses validate and save as one synced list", async () => {
+    const before = store.writes;
+    for (const invalid of ["archive@example.com, crm@example.com", "archive@example.com,",
+      "archive@exam\nple.com,crm@example.com"]) {
+      edit(address, invalid); await submit();
+      assert(address.getAttribute("aria-invalid") === "true" && store.writes === before, "invalid list rejected as a whole");
+      assert(store.values[key("bccAddress")] === "next@example.com", "prior address retained");
+    }
+    edit(address, "Archive@example.com,crm@example.com,archive@EXAMPLE.com"); await submit();
+    assert(store.values[key("bccAddress")] === "Archive@example.com,crm@example.com", "canonical list saved");
+    assert(address.value === "Archive@example.com,crm@example.com" && save.disabled, "canonical value displayed");
+    store.emit({ [key("bccAddress")]: "sync1@example.com,sync2@example.com" });
+    assert(address.value === "sync1@example.com,sync2@example.com" && save.disabled, "synced list displayed");
+  });
+  await test("paste keeps a long copied address intact in a comma-separated list", async () => {
+    const alias = "channel+ea2e5f-12489a0e7351e1adc97896f2f94bb2cd38e431@team.slack.example";
+    const paste = text => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      return address.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    };
+    const prefix = "archive@example.com,";
+    const suffix = ",backup@example.com";
+    for (const copied of [" \n" + alias + "\n ", "mailto:" + alias]) {
+      edit(address, prefix + "replace-me" + suffix);
+      address.setSelectionRange(prefix.length, prefix.length + "replace-me".length);
+      assert(!paste(copied), "wrapped paste handled");
+      assert(address.value === prefix + alias + suffix && address.selectionStart === prefix.length + alias.length,
+        "address, adjoining recipients, and caret preserved");
+      assert(!save.disabled, "paste marks settings dirty");
+    }
+    assert(paste(alias) && paste("mailto:" + alias + "?bcc=other@example.com"), "plain and ambiguous clipboard text keep native paste");
+    await submit();
+    assert(store.values[key("bccAddress")] === prefix + alias + suffix, "pasted list saved exactly");
+    const openInTab = byId("open-bcc-in-tab");
+    assert(openInTab.target === "_blank" && new URL(openInTab.href).hash === "#bcc-address", "tab opens directly to BCC");
   });
   await test("incoming changes preserve unsaved local edits", async () => {
     edit(address, "draft@example.com");

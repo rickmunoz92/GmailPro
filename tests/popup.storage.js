@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   if (location.hostname !== "127.0.0.1") throw new Error("Local fixture only");
+  const settingsSenderHasFragment = Boolean(location.hash);
   const listeners = new Set();
   const state = { values: {}, writes: 0, failRead: true, failWrite: false, listeners };
   const runtimeListeners = new Set();
@@ -47,11 +48,17 @@
       }
       if (message.type === 'gmail-pro-billing' && message.action === 'details') return { ok: true, status: { active: false }, licenseKey: '', pending: false, salesEnabled: false };
       if (message.type !== 'gmail-pro-consent') throw new Error('Unexpected synthetic message');
+      if (settingsSenderHasFragment) return { ok: false, error: 'Unauthorized request.' };
       if (message.action === 'accept') {
         if (state.failConsentWrite) return { ok: false, error: 'Synthetic agreement save failure' };
         state.agreement = { accepted: true, acceptedAt: Date.now() };
       } else if (message.action === 'withdraw') state.agreement = { accepted: false };
       return { ok: true, status: { ...state.agreement, termsVersion: GmailProLegal.termsVersion, privacyVersion: GmailProLegal.privacyVersion } };
+    }
+  };
+  window.chrome.windows = {
+    async getCurrent() {
+      return { type: new URLSearchParams(location.search).get("windowType") || "normal" };
     }
   };
   window.chrome.permissions = { async request() { state.connectionPermissionRequests++; return false; } };

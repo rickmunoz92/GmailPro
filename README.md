@@ -34,7 +34,7 @@ browser using bundled HTML, CSS, and JavaScript. The current Chrome Web Store ca
   stays available; undoing Archive does not restore the previous unread state.
   Gmail’s native E shortcut and Send & archive keep their current behavior.
   See [archive/read checks](tests/archiveRead-QA.md).
-- **Auto BCC:** automatically add a configured address to new messages, replies,
+- **Auto BCC:** automatically add your configured BCC addresses to new messages, replies,
   reply-all messages, and forwards. Each composition is handled independently.
 - **Newest Email First:** show the newest message at the top of an opened Gmail
   conversation. This changes presentation only; it does not sort the Inbox or
@@ -51,7 +51,7 @@ browser using bundled HTML, CSS, and JavaScript. The current Chrome Web Store ca
 The first-run preset enables Apple Mail Mode, newest-first conversations, message-only
 zoom, custom label order, the two-line list, automatic paging, floating composition
 and keyboard shortcuts. Appearance follows **System** with a Blue accent. Auto BCC
-starts off with no address. Existing saved choices remain unchanged.
+starts off with no addresses. Existing saved choices remain unchanged.
 Open the extension popup to customize **Apple Mail Mode**. Appearance settings save
 and apply immediately. Compose preferences and **Mail tools & advanced appearance**
 use **Save preferences**.
@@ -395,16 +395,22 @@ networking, saved queries, or message data are added. See [header layout QA](tes
 
 ### Auto BCC
 
-The extension observes Gmail's composition and recipient controls. A composition
-captures the settings when it is first detected. If the address is valid and not
-already in To, CC, or BCC, Gmail Pro reveals BCC and commits one recipient through
-Gmail's normal interface. Address matching ignores case and surrounding whitespace,
-including contact chips; dots and plus tags are preserved. Once recipient controls
-are ready, expansion, BCC reveal, and insertion run without a separate visual pause
-between each step. The original draft focus and caret are restored.
+From the standalone Gmail window, choose **Add BCC addresses** or **Edit BCC addresses**
+to open the editor in Chrome. Enter one or more authorized addresses, separated by commas
+with no spaces, for example `archive@example.com,crm@example.com`. Click
+**Save preferences**. The saved list can apply across Gmail accounts and synced browsers.
 
-Manually removing the inserted BCC keeps it removed for that composition. Settings
-changes affect future compositions, and disabling Auto BCC cancels pending additions.
+Each composition captures its settings when first detected. Gmail Pro skips
+addresses already in To, Cc, or Bcc and adds the remaining addresses through
+Gmail's recipient controls, waiting for each BCC chip before adding the next.
+Matching ignores case and preserves dots and plus tags. Ready recipients are
+handled in short bursts so Chrome can render and process typing during longer
+lists. Gmail Pro restores draft focus and caret between bursts and while awaiting
+recipient confirmation. A draft has up to five seconds for pending additions.
+
+Manually removing an inserted BCC keeps it removed for that composition. Editing
+the list or disabling Auto BCC cancels pending additions. The new settings apply
+to future compositions.
 Existing recipients are not rewritten. Reopening a saved draft or refreshing Gmail
 creates a new composition instance; existing recipients still prevent duplicates.
 Auto BCC does not intercept or trigger **Send**. The optional keyboard shortcut below
@@ -412,7 +418,7 @@ clicks Gmail’s normal Send button with the draft’s current recipients.
 
 ### Keyboard shortcuts
 
-All eight shortcuts default **ON** and can be switched independently in **Keyboard shortcuts**
+Shortcuts default **ON** and can be switched independently in **Keyboard shortcuts**
 in the extension popup. Use **Save preferences** to apply changes.
 
 - **⌘⇧A — Archive:** clicks Gmail’s main Archive button for selected conversations or
@@ -447,6 +453,10 @@ in the extension popup. Use **Save preferences** to apply changes.
   conversation and preserve the existing floating-composer preferences. They do nothing
   while editing, in menus/dialogs, with selected conversation checkboxes, or without
   an available native action. Gmail owns recipients, quoted content, and draft creation.
+- **⌘⇧P — Save thread as PDF** downloads the open conversation to Chrome’s download
+  location. Gmail Pro builds the PDF locally from Gmail’s printable text, including
+  collapsed replies, senders, dates, and attachment names when Gmail shows them.
+  Chrome’s **Ask where to save each file** setting controls whether a save dialog appears.
 
 ⌘R keeps Chrome’s normal refresh behavior. Reply All replaces Chrome’s ⇧⌘R hard reload
 shortcut inside Gmail while enabled, including while editing. Disable the Reply All
@@ -679,7 +689,7 @@ updates. See [label organization QA](tests/labelOrder-QA.md).
   Stripe. No Gmail content is sent. New Checkout is blocked in this release.
 - Existing mail tools interact with Gmail’s DOM. Optional label cleanup uses documented Google APIs in the background worker after a separate authorization. No feature intercepts Gmail network traffic or calls undocumented Gmail APIs.
 - Preferences are stored through **`chrome.storage.sync`**. This includes the configured
-  BCC address, feature toggles, theme/accent choices, custom-label navigation paths/order,
+  BCC addresses, feature toggles, theme/accent choices, custom-label navigation paths/order,
   and verified Gmail account addresses paired with hidden sublabel paths. Chrome can
   synchronize those preferences through Google's Chrome Sync service when enabled;
   this is not strictly device-only storage.

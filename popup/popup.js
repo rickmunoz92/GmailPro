@@ -8,6 +8,18 @@
   const form = document.getElementById("settings-form");
   const fields = document.getElementById("settings-fields");
   const address = document.getElementById("bcc-address");
+  if (location.hash === "#bcc-address") {
+    history.replaceState({ ...history.state, openBcc: true }, "", location.pathname + location.search);
+    // Chrome retains the original sender URL for messages from this context.
+    // Reload once so the existing worker checks see the canonical settings URL.
+    location.reload();
+    return;
+  }
+  const openBcc = history.state?.openBcc === true;
+  const addressEditor = document.getElementById("bcc-address-editor");
+  const addressSummary = document.getElementById("bcc-address-summary");
+  const openBccInTab = document.getElementById("open-bcc-in-tab");
+  openBccInTab.hidden = openBcc;
   const error = document.getElementById("address-error");
   const status = document.getElementById("save-status");
   const saveButton = document.getElementById("save-button");
@@ -29,6 +41,7 @@
     undoShortcutEnabled: document.getElementById("undo-shortcut"),
     replyAllShortcutEnabled: document.getElementById("reply-all-shortcut"),
     forwardShortcutEnabled: document.getElementById("forward-shortcut"),
+    saveThreadPdfShortcutEnabled: document.getElementById("save-thread-pdf-shortcut"),
     autoBccEnabled: document.getElementById("auto-bcc"),
     bccAddress: address,
     newestEmailFirstEnabled: document.getElementById("newest-first"),
@@ -48,6 +61,18 @@
   let loadGeneration = 0;
   const dirty = new Set();
 
+  if (!openBcc) {
+    chrome.windows?.getCurrent({ windowTypes: ["normal", "popup", "app"] }).then(window => {
+      if (window.type !== "app" || dirty.has("bccAddress") || dirty.has("autoBccEnabled") ||
+          document.activeElement === address) return;
+      // The installed web app can dismiss the action popup on paste.
+      addressEditor.hidden = true;
+      addressSummary.hidden = false;
+      openBccInTab.classList.add("bcc-edit-link");
+      renderBccTabLink();
+    }).catch(() => {});
+  }
+
   function values() {
     return {
       appleMailModeEnabled: controls.appleMailModeEnabled.checked,
@@ -64,6 +89,7 @@
       undoShortcutEnabled: controls.undoShortcutEnabled.checked,
       replyAllShortcutEnabled: controls.replyAllShortcutEnabled.checked,
       forwardShortcutEnabled: controls.forwardShortcutEnabled.checked,
+      saveThreadPdfShortcutEnabled: controls.saveThreadPdfShortcutEnabled.checked,
       autoBccEnabled: controls.autoBccEnabled.checked,
       bccAddress: address.value.trim(),
       newestEmailFirstEnabled: controls.newestEmailFirstEnabled.checked,
@@ -84,7 +110,17 @@
       else controls[name].checked = saved[name];
     }
     address.required = controls.autoBccEnabled.checked;
+    renderBccTabLink();
     renderAppearance();
+  }
+
+  function renderBccTabLink() {
+    if (addressSummary.hidden) return;
+    const addresses = saved.bccAddress;
+    const toggle = controls.autoBccEnabled;
+    toggle.disabled = !addresses && !toggle.checked;
+    addressSummary.textContent = addresses ? addresses.replaceAll(",", "\n") : "No addresses saved";
+    openBccInTab.textContent = addresses ? "Edit BCC addresses" : "Add BCC addresses";
   }
 
   function renderAppearance() {
@@ -113,16 +149,16 @@
     address.removeAttribute("aria-invalid");
   }
 
-  function validate() {
-    const current = values();
-    const invalid = (current.autoBccEnabled && !current.bccAddress) ||
-      (current.bccAddress !== "" && !app.settings.isValidEmail(current.bccAddress));
-    if (!invalid) return true;
-    error.textContent = current.bccAddress ? "Enter one valid email address." : "Add a BCC address to save Auto BCC as enabled.";
+  function validateBcc(current) {
+    const addresses = app.settings.parseBccAddresses(current.bccAddress);
+    if (addresses && (addresses.length || !current.autoBccEnabled)) return addresses.join(",");
+    error.textContent = !addresses
+      ? "Enter valid email addresses separated by commas with no spaces. Use up to 7,500 characters."
+      : "Add at least one BCC address to turn on Auto BCC.";
     error.hidden = false;
     address.setAttribute("aria-invalid", "true");
-    address.focus();
-    return false;
+    (addressEditor.hidden ? openBccInTab : address).focus();
+    return null;
   }
 
   // Keep local edits when Chrome Sync changes another preference. Merge any
@@ -153,6 +189,10 @@
       render();
       loaded = true;
       fields.disabled = !accepted;
+      if (openBcc) {
+        address.closest("details").open = true;
+        address.focus();
+      }
       updateDirty();
       setStatus("Preferences ready");
     } catch {
@@ -169,6 +209,29 @@
     address.required = controls.autoBccEnabled.checked;
     updateDirty();
     setStatus(dirty.size ? "Unsaved preferences" : "Preferences up to date");
+  });
+
+  address.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+
+  address.addEventListener("paste", (event) => {
+    const plain = event.clipboardData?.getData("text/plain");
+    if (!plain) return;
+    const trimmed = plain.trim();
+    // Unwrap a single literal address. A mail link with parameters or escapes
+    // needs to be reviewed as entered because it can describe different recipients.
+    const addressLink = /^mailto:([^?#%,]+)$/i.exec(trimmed);
+    const text = addressLink && app.settings.isValidEmail(addressLink[1]) ? addressLink[1] : trimmed;
+    if (text === plain) return;
+    const { value, selectionStart, selectionEnd } = address;
+    const next = value.slice(0, selectionStart) + text + value.slice(selectionEnd);
+    if (!text || !app.settings.parseBccAddresses(next)?.length) return;
+    event.preventDefault();
+    address.setRangeText(text, selectionStart, selectionEnd, "end");
+    address.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
   });
 
   // Immediate writes use the existing adapter, one setting at a time. Unrelated
@@ -198,8 +261,9 @@
     event.preventDefault();
     if (!accepted || !loaded || saving || dirty.size === 0) return;
     clearError();
-    if (!validate()) return;
     const current = values();
+    current.bccAddress = validateBcc(current);
+    if (current.bccAddress === null) return;
     const patch = Object.fromEntries([...dirty].map((name) => [name, current[name]]));
     saving = true;
     fields.disabled = true;

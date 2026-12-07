@@ -53,6 +53,7 @@
         "content/readingPane.js",
         "content/archiveRead.js",
         "content/floatingCompose.js",
+        "content/threadPdf.js",
         "content/keyboardShortcuts.js",
         "content/autoPaging.js",
         "content/content.js"
@@ -94,9 +95,11 @@
         "content/readingPane.js",
         "content/archiveRead.js",
         "content/floatingCompose.js",
+        "content/threadPdf.js",
         "content/keyboardShortcuts.js",
         "content/autoPaging.js",
         "content/content.js",
+        "content/vendor/jspdf.umd.min.js",
         "content/autoBcc.js",
         "content/autoBccStart.js"
       ],

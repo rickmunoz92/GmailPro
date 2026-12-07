@@ -86,6 +86,7 @@
     threadHeading: 'h2[data-thread-perm-id][data-legacy-thread-id]',
     // Native conversation-header toggle, English desktop Gmail, September 2026.
     threadToggle: '.bHJ :is(button, [role="button"]):is([aria-label="Expand all"], [aria-label="Collapse all"])',
+    threadPrint: ':is(button, [role="button"]):is([aria-label="Print all"], [data-tooltip="Print all"])',
     threadList: '[role="list"]',
     threadMessage: '[data-message-id][data-legacy-message-id]',
     threadItem: 'div[role="listitem"][tabindex="-1"][jsaction]',

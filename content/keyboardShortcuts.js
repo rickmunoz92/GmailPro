@@ -12,10 +12,11 @@
     "shift+d": ["sendShortcutEnabled", "send"],
     z: ["undoShortcutEnabled", "undo"],
     "shift+r": ["replyAllShortcutEnabled", "replyAll"],
-    "shift+f": ["forwardShortcutEnabled", "forward"]
+    "shift+f": ["forwardShortcutEnabled", "forward"],
+    "shift+p": ["saveThreadPdfShortcutEnabled", "saveThreadPdf"]
   };
   const preferences = [...new Set(Object.values(bindings).map(([preference]) => preference))];
-  const conversationPreferences = ["expandShortcutEnabled", "replyAllShortcutEnabled", "forwardShortcutEnabled"];
+  const conversationPreferences = ["expandShortcutEnabled", "replyAllShortcutEnabled", "forwardShortcutEnabled", "saveThreadPdfShortcutEnabled"];
   const mailboxActionNames = {
     archive: ["Archive"],
     delete: ["Delete"],
@@ -88,13 +89,20 @@
       /^(Undo|Undo link)$/.test(name(control)) && control.textContent.trim() === "Undo"));
   }
 
-  function conversationButton(action) {
+  function conversation() {
     const thread = app.reverseThreads?.currentConversation();
     const shell = thread?.heading.closest(S.readingShell), main = shell?.closest(S.main);
     // Gmail may keep keyboard focus in its page-level proxy after closing a
     // draft. The current visible conversation, not focus ancestry, owns replies.
     if (!visible(shell) || !visible(thread.list) || !main ||
         main.querySelector('[role="row"] [role="checkbox"]:is([aria-checked="true"], [aria-checked="mixed"])')) return null;
+    return { thread, shell, main };
+  }
+
+  function conversationButton(action) {
+    const context = conversation();
+    if (!context) return null;
+    const { shell, main } = context;
     if (action === "toggleExpand") {
       // Gmail's own label owns the current expand/collapse state. Restrict the
       // action to the conversation header, never controls inside received mail.
@@ -158,6 +166,20 @@
     const blocked = action !== "send" && mailboxBlocked(event);
     const prevented = event.defaultPrevented;
 
+    if (action === "saveThreadPdf") {
+      if (blocked || prevented || !event.isTrusted) return;
+      const context = conversation();
+      if (!context) return;
+      const { thread, shell } = context;
+      const print = one([...shell.querySelectorAll(S.threadPrint)].filter(control => usable(control) &&
+        control.closest(S.readingShell) === shell && !control.closest(`${S.readingExcluded}, ${S.threadList}`)));
+      if (app.threadPdf?.save(thread, print, location.pathname)) {
+        consume(event);
+        held.add(key);
+      }
+      return;
+    }
+
     if (action === "undo") {
       if (blocked || prevented) return;
       const canceledArchive = app.archiveRead?.cancelPendingForUndo?.();
@@ -192,6 +214,7 @@
   }
 
   function stop() {
+    app.threadPdf?.stop();
     unsubscribeConversation?.(); unsubscribeConversation = undefined;
     for (const type of events) window.removeEventListener(type, keyboard, true);
     window.removeEventListener("blur", reset);
@@ -200,6 +223,7 @@
   function update(patch = {}) {
     for (const preference of preferences) if (Object.hasOwn(patch, preference)) options[preference] = patch[preference];
     if (!isMac || !preferences.some(preference => options[preference])) return stop();
+    if (patch.saveThreadPdfShortcutEnabled === false) app.threadPdf?.stop();
     // Share thread discovery even when appearance, ordering, and zoom are off.
     // Resolve the live context on each key press; retain no message state.
     if (conversationPreferences.some(preference => options[preference])) {

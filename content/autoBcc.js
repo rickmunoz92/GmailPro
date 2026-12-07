@@ -5,6 +5,10 @@
   const S = app.selectors;
   const seen = new WeakMap();
   const active = new Map();
+  const queued = new Set();
+  const draftTimeout = 5000;
+  const maxAttemptsPerTurn = 2;
+  const turnBudgetMs = 8;
   // Session-only decisions for Gmail's native data-compose-id. The native
   // pop-out rebuilds forms but retains this identity. Bound detached history;
   // never persist recipient content or match drafts by subject/recipient.
@@ -13,14 +17,23 @@
     state.identity ||= state.form.closest(S.region)?.getAttribute("data-compose-id");
     if (!state.identity) return;
     identities.delete(state.identity);
-    identities.set(state.identity, { address: state.address, status: state.status, attempted: state.attempted });
+    identities.set(state.identity, {
+      addresses: state.addresses, cursor: state.cursor, awaiting: state.awaiting,
+      status: state.status, expiresAt: state.expiresAt
+    });
     if (identities.size > 100) identities.delete(identities.keys().next().value);
   }
   let running = false;
-  let settings = { ...app.settings.defaults };
+  let enabled = false;
+  let savedList = "";
+  let addresses = [];
   let discovery;
   let main;
   let focusOwner = null;
+  let drainScheduled = false;
+  let turnTimer = null;
+  let attemptsThisTurn = 0;
+  let workThisTurn = 0;
   // Focus can precede Gmail's addressing form. These short-lived watches belong
   // to this recipient owner; they neither control nor wait for a pop-out.
   const incompleteHosts = new Map(), watchedHosts = new WeakSet();
@@ -46,18 +59,21 @@
       .map(chip => normalizeAddress(chip.getAttribute("data-hovercard-id")));
   }
 
-  function hasRecipient(form, address) {
-    for (const input of inputs(form)) {
-      if (chipAddresses(input).includes(address)) return true;
+  function recipientAddresses(form, recipientInputs) {
+    const addresses = new Set();
+    for (const input of recipientInputs) {
+      for (const address of chipAddresses(input)) addresses.add(address);
       // Pending text also counts, so we do not race a user entering a recipient.
-      if (input.value.split(/[;,]/).some(value => normalizeAddress(value) === address)) return true;
+      for (const value of input.value.split(/[;,]/)) addresses.add(normalizeAddress(value));
     }
-    return [...form.querySelectorAll(S.summaryRecipient)].some(chip =>
-      normalizeAddress(chip.getAttribute("email") || chip.getAttribute("data-hovercard-id")) === address);
+    for (const chip of form.querySelectorAll(S.summaryRecipient)) {
+      if (!chip.closest(S.editor)) addresses.add(normalizeAddress(chip.getAttribute("email") || chip.getAttribute("data-hovercard-id")));
+    }
+    return addresses;
   }
 
   function bccCommitted(state) {
-    return [...state.form.querySelectorAll(S.bccInput)].some(input => chipAddresses(input).includes(state.address));
+    return [...state.form.querySelectorAll(S.bccInput)].some(input => chipAddresses(input).includes(state.awaiting));
   }
 
   function recipientSummary(form) {
@@ -66,23 +82,17 @@
     return summaries.length === 1 ? summaries[0] : null;
   }
 
-  function observeRemoval(state) {
-    state.observer.disconnect();
-    state.observer.observe(state.form, { childList: true, subtree: true, attributes: true,
-      attributeFilter: ["data-hovercard-id", "email"] });
-  }
-
   function releaseHeaderLayout(state) {
     const restore = state.restoreLayout;
     if (!restore) return;
     state.restoreLayout = null;
     restore();
-    if (state.status === "inserted" && active.get(state.form) === state) observeRemoval(state);
+    if (state.status === "complete" && active.get(state.form) === state) watchForLateIdentity(state);
   }
 
   function holdHeaderLayout(state) {
     const { form } = state;
-    if (form.querySelector(S.editor) || inputs(form).some(visible)) return;
+    if (state.restoreLayout || form.querySelector(S.editor) || inputs(form).some(visible)) return;
     const height = getComputedStyle(form).height;
     if (!(parseFloat(height) > 0)) return;
 
@@ -111,6 +121,7 @@
     clearTimeout(state.deadline);
     state.observer?.disconnect();
     state.form.removeEventListener("input", state.onInput);
+    queued.delete(state);
     active.delete(state.form);
     releaseHeaderLayout(state);
     restoreHeaderFocus(state);
@@ -119,6 +130,28 @@
   function finish(state, status) {
     if (status !== "closed" && status !== "stopped") { state.status = status; remember(state); }
     release(state);
+  }
+
+  function complete(state) {
+    state.status = "complete";
+    remember(state);
+    clearTimeout(state.deadline);
+    restoreHeaderFocus(state);
+    if (state.restoreLayout) releaseIfCompact(state);
+    else watchForLateIdentity(state);
+  }
+
+  function watchForLateIdentity(state) {
+    const region = state.form.closest(S.region);
+    if (state.identity || !region) return release(state);
+    state.form.removeEventListener("input", state.onInput);
+    state.observer.disconnect();
+    state.observer.observe(region, { attributes: true, attributeFilter: ["data-compose-id"] });
+  }
+
+  function expire(state) {
+    app.debug.log("bcc-selector-failure");
+    finish(state, "failed");
   }
 
   function captureFocus() {
@@ -156,7 +189,9 @@
     if (ownedFocus) {
       // Drafts can become ready in the same mutation batch. Finish this
       // focus handoff before another draft starts its own.
-      for (const pending of active.values()) if (pending.status === "pending") schedule(pending);
+      for (const pending of active.values()) {
+        if (pending !== state && pending.status === "pending") schedule(pending);
+      }
     }
   }
 
@@ -179,70 +214,101 @@
     restoreHeaderFocus(focusOwner);
   }
 
+  function confirm(state) {
+    if (!bccCommitted(state)) return false;
+    state.awaiting = null;
+    state.revealed = false;
+    state.expanded = false;
+    remember(state);
+    return true;
+  }
+
   function step(state) {
-    state.scheduled = false;
-    if (!running || !state.form.isConnected) return finish(state, "closed");
+    if (!running || !state.form.isConnected) {
+      remember(state);
+      return finish(state, "closed");
+    }
     if (!state.identity) {
       const identity = state.form.closest(S.region)?.getAttribute("data-compose-id");
       const prior = identity && identities.get(identity);
-      if (identity) state.identity = identity;
-      if (prior) Object.assign(state, prior);
-      if (!["pending", "inserted"].includes(state.status)) return finish(state, state.status);
-    }
-    if (state.status === "inserted") {
-      if (!bccCommitted(state)) {
-        app.debug.log("bcc-user-removal");
-        finish(state, "removed");
-      } else if (state.restoreLayout) {
-        releaseIfCompact(state);
+      if (identity) {
+        state.identity = identity;
+        if (state.status === "complete") remember(state);
+        else if (prior) Object.assign(state, prior);
       }
+    }
+    if (state.status === "complete") {
+      if (state.restoreLayout) releaseIfCompact(state);
+      else if (state.identity) release(state);
       return;
     }
-    if (!settings.autoBccEnabled || normalizeAddress(settings.bccAddress) !== state.address) {
-      return finish(state, "cancelled");
-    }
+    if (state.status !== "pending") return finish(state, state.status);
+    if (!enabled || addresses !== state.addresses) return finish(state, "cancelled");
+    if (performance.now() >= state.expiresAt) return expire(state);
+
+    const continuing = state.continuing;
+    state.continuing = false;
     try {
-      if (state.attempted) {
-        if (bccCommitted(state)) {
-          state.status = "inserted";
-          remember(state);
-          clearTimeout(state.deadline);
-          if (state.restoreLayout) releaseIfCompact(state);
-          else observeRemoval(state);
-        }
-        return; // Never retry an attempted insertion, even if Gmail rejects it.
-      }
+      if (state.awaiting && !confirm(state)) return; // One native commit in flight.
+      if (state.cursor === state.addresses.length) return complete(state);
       const recipientInputs = inputs(state.form);
       if (!recipientInputs.length) {
-        if (state.revealed) restoreHeaderFocus(state);
+        if (state.revealed || continuing) restoreHeaderFocus(state);
         return;
       }
-      if (hasRecipient(state.form, state.address)) {
+      const existing = recipientAddresses(state.form, recipientInputs);
+      while (state.cursor < state.addresses.length && existing.has(state.addresses[state.cursor].key)) {
+        state.cursor++;
+      }
+      if (state.cursor === state.addresses.length) {
         app.debug.log("bcc-already-present");
-        return finish(state, "present");
+        return complete(state);
       }
       if (focusOwner && focusOwner !== state) return;
-      const bcc = [...state.form.querySelectorAll(S.bccInput)].filter(visible);
+      const bcc = recipientInputs.filter(input => input.matches(S.bccInput) && visible(input));
       if (bcc.length > 1) return finish(state, "ambiguous");
       if (bcc.length === 1) {
         // Do not overwrite uncommitted user text or hold focus while waiting for it.
-        if (bcc[0].value.trim()) return restoreHeaderFocus(state);
+        const [input] = bcc;
+        if (input.value.trim()) return restoreHeaderFocus(state);
         holdHeaderFocus(state);
-        state.attempted = true; // Set BEFORE Gmail can synchronously mutate the DOM.
+        const needsFocus = document.activeElement !== input;
+        if (needsFocus) input.focus({ preventScroll: true });
+        if (active.get(state.form) !== state || !state.form.contains(input) || document.activeElement !== input) {
+          return restoreHeaderFocus(state);
+        }
+        if (input.value.trim()) return restoreHeaderFocus(state);
+        if (needsFocus && recipientAddresses(state.form, inputs(state.form)).has(state.addresses[state.cursor].key)) {
+          state.continuing = true;
+          schedule(state); // Gmail may have finalized pending To/Cc text on blur.
+          return;
+        }
+        const { address, key } = state.addresses[state.cursor++];
+        state.awaiting = key; // Save before Gmail can replace the form or change its recipients.
         remember(state);
         app.debug.log("bcc-insertion-attempted");
-        if (document.activeElement !== bcc[0]) bcc[0].focus({ preventScroll: true });
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-        setter.call(bcc[0], state.address);
-        bcc[0].dispatchEvent(new Event("input", { bubbles: true }));
+        setter.call(input, address);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
         for (const type of ["keydown", "keyup"]) {
-          bcc[0].dispatchEvent(new KeyboardEvent(type, {
+          if (active.get(state.form) !== state || !state.form.isConnected || !state.form.contains(input)) break;
+          input.dispatchEvent(new KeyboardEvent(type, {
             key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true
           }));
         }
-        restoreHeaderFocus(state);
-        schedule(state);
-        return;
+        if (active.get(state.form) === state) {
+          if (!confirm(state)) {
+            restoreHeaderFocus(state);
+            releaseIfCompact(state);
+          } else if (state.cursor === state.addresses.length) {
+            complete(state);
+          } else {
+            // Ready recipients share one focus handoff until we have to yield.
+            state.continuing = true;
+            schedule(state);
+          }
+        }
+        return true;
       }
       const reveal = [...state.form.querySelectorAll(S.addBcc)].filter(visible);
       if (reveal.length === 1 && !state.revealed && recipientInputs.some(visible)) {
@@ -266,6 +332,8 @@
         summary.focus({ preventScroll: true });
         summary.click();
         schedule(state);
+      } else if (continuing) {
+        restoreHeaderFocus(state);
       }
     } catch {
       app.debug.log("bcc-selector-failure");
@@ -273,14 +341,43 @@
     }
   }
 
-  function schedule(state) {
-    if (state.scheduled || active.get(state.form) !== state) return;
-    // Finish ready controls before paint. The form observer resumes work if
-    // Gmail creates the recipient UI in a later task.
-    state.scheduled = true;
+  function turnBudgetReached() {
+    return attemptsThisTurn >= maxAttemptsPerTurn || workThisTurn >= turnBudgetMs;
+  }
+
+  function drain() {
+    // All drafts share a budget. Observer microtasks cannot bypass a yield.
+    turnTimer ??= setTimeout(() => {
+      turnTimer = null;
+      attemptsThisTurn = workThisTurn = 0;
+      scheduleDrain();
+    }, 0);
+    for (const state of queued) {
+      queued.delete(state);
+      const started = performance.now();
+      if (active.get(state.form) === state && step(state)) attemptsThisTurn++;
+      workThisTurn += performance.now() - started;
+      if (turnBudgetReached()) {
+        if (focusOwner?.continuing) restoreHeaderFocus(focusOwner);
+        break;
+      }
+    }
+    drainScheduled = false;
+  }
+
+  function scheduleDrain() {
+    if (!queued.size || drainScheduled || turnBudgetReached()) return;
+    drainScheduled = true;
+    const owner = discovery;
     queueMicrotask(() => {
-      if (active.get(state.form) === state) step(state);
+      if (running && discovery === owner) drain();
     });
+  }
+
+  function schedule(state) {
+    if (active.get(state.form) !== state) return;
+    queued.add(state);
+    scheduleDrain();
   }
 
   function discover(form) {
@@ -288,33 +385,30 @@
         !form.querySelector(S.composeMarker)) return;
     for (const host of incompleteHosts.keys()) if (host.contains(form)) releaseHost(host);
     const identity = form.closest(S.region)?.getAttribute("data-compose-id");
-    // Flush a removal before Gmail detaches the old form in the same task.
     for (const previous of active.values()) if (identity && previous.identity === identity && previous.form !== form) {
       if (previous.form.isConnected) return; // Ambiguous identity: never touch another draft.
-      if (previous.status === "inserted" && !bccCommitted(previous)) finish(previous, "removed");
-      else { remember(previous); release(previous); }
+      remember(previous);
+      release(previous);
     }
     const prior = identity && identities.get(identity);
-    const state = { form, identity, address: normalizeAddress(settings.bccAddress), status: "pending", ...prior };
+    const state = { form, identity, addresses, cursor: 0, status: "pending",
+      expiresAt: performance.now() + draftTimeout, ...prior };
     remember(state);
     seen.set(form, state);
     watchSpine(form.parentElement);
     // Disabled drafts are remembered too: future means future.
     app.debug.log("compose-detected");
-    if (!["pending", "inserted"].includes(state.status)) return;
-    if (!settings.autoBccEnabled || !state.address) { state.status = "disabled"; remember(state); return; }
+    if (state.status !== "pending") return;
+    if (!enabled || !state.addresses.length) { state.status = "disabled"; remember(state); return; }
     active.set(form, state);
     state.onInput = event => { if (event.target.matches(S.recipientInput)) schedule(state); };
     form.addEventListener("input", state.onInput);
-    state.observer = new MutationObserver(() => schedule(state));
+    state.observer = new MutationObserver(records => {
+      if (records.some(record => !record.target.closest(S.editor))) schedule(state);
+    });
     state.observer.observe(form, { childList: true, subtree: true, attributes: true,
       attributeFilter: ["style", "class", "hidden", "aria-label", "data-hovercard-id", "email"] });
-    state.deadline = setTimeout(() => {
-      if (state.status !== "inserted") {
-        app.debug.log("bcc-selector-failure");
-        finish(state, "failed");
-      }
-    }, 5000);
+    state.deadline = setTimeout(() => expire(state), Math.max(0, state.expiresAt - performance.now()));
     schedule(state);
   }
 
@@ -329,10 +423,8 @@
   function cleanupDetached() {
     for (const host of incompleteHosts.keys()) if (!host.isConnected) releaseHost(host);
     for (const state of active.values()) if (!state.form.isConnected) {
-      // Detachment itself is not recipient removal. Only compare retained chips
-      // while the old form still has its recipient UI.
-      if (state.status === "inserted" && inputs(state.form).length && !bccCommitted(state)) finish(state, "removed");
-      else { remember(state); finish(state, "closed"); }
+      remember(state);
+      finish(state, "closed");
     }
   }
 
@@ -395,10 +487,15 @@
   }
 
   function update(next) {
-    settings = { ...settings, ...next };
+    if (!next || !(Object.hasOwn(next, "autoBccEnabled") || Object.hasOwn(next, "bccAddress"))) return;
+    if (Object.hasOwn(next, "autoBccEnabled")) enabled = next.autoBccEnabled;
+    if (Object.hasOwn(next, "bccAddress") && next.bccAddress !== savedList) {
+      savedList = next.bccAddress;
+      addresses = (app.settings.parseBccAddresses(savedList) ?? [])
+        .map(address => ({ address, key: address.toLowerCase() }));
+    }
     for (const state of active.values()) {
-      if (state.status !== "inserted" && (!settings.autoBccEnabled ||
-          normalizeAddress(settings.bccAddress) !== state.address)) finish(state, "cancelled");
+      if (state.status === "pending" && (!enabled || addresses !== state.addresses)) finish(state, "cancelled");
     }
   }
 
@@ -407,12 +504,16 @@
     if (running) return;
     running = true;
     discovery = new MutationObserver(records => {
+      if (records.every(record => record.target.closest(S.editor))) return;
       cleanupDetached();
       let replacement;
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node.nodeType !== 1 || node.closest(S.editor)) continue;
-        if (!main?.isConnected) replacement ||= node.matches(S.main) ? node : node.querySelector(S.main);
-        scan(node);
+      for (const record of records) {
+        if (record.target.closest(S.editor)) continue;
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1 || node.closest(S.editor)) continue;
+          if (!main?.isConnected) replacement ||= node.matches(S.main) ? node : node.querySelector(S.main);
+          scan(node);
+        }
       }
       if (replacement) observeMain(replacement);
     });
@@ -426,6 +527,10 @@
   function stop() {
     if (!running) return;
     running = false;
+    clearTimeout(turnTimer);
+    turnTimer = null;
+    drainScheduled = false;
+    attemptsThisTurn = workThisTurn = 0;
     for (const host of incompleteHosts.keys()) releaseHost(host);
     discovery.disconnect();
     document.removeEventListener("focusin", onFocus, true);

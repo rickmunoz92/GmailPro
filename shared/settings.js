@@ -22,6 +22,7 @@
     undoShortcutEnabled: true,
     replyAllShortcutEnabled: true,
     forwardShortcutEnabled: true,
+    saveThreadPdfShortcutEnabled: true,
     autoBccEnabled: false,
     bccAddress: "",
     newestEmailFirstEnabled: true,
@@ -55,6 +56,7 @@
     undoShortcutEnabled: "gmailPro.v1.undoShortcutEnabled",
     replyAllShortcutEnabled: "gmailPro.v1.replyAllShortcutEnabled",
     forwardShortcutEnabled: "gmailPro.v1.forwardShortcutEnabled",
+    saveThreadPdfShortcutEnabled: "gmailPro.v1.saveThreadPdfShortcutEnabled",
     autoBccEnabled: "gmailPro.v1.autoBccEnabled",
     bccAddress: "gmailPro.v1.bccAddress",
     newestEmailFirstEnabled: "gmailPro.v1.newestEmailFirstEnabled",
@@ -77,6 +79,21 @@
 
   function isValidEmail(value) {
     return typeof value === "string" && value.length <= 254 && emailPattern.test(value);
+  }
+
+  function parseBccAddresses(value) {
+    if (typeof value !== "string") return null;
+    const list = value.trim();
+    if (!list) return [];
+    // Valid addresses are ASCII. Leave the same headroom as other sync settings.
+    if (list.length > 7500 || /\s/.test(list)) return null;
+    const addresses = new Map();
+    for (const address of list.split(",")) {
+      if (!isValidEmail(address)) return null;
+      const key = address.toLowerCase();
+      if (!addresses.has(key)) addresses.set(key, address);
+    }
+    return [...addresses.values()];
   }
 
   // Stay below Chrome Sync's per-item quota, including key/JSON overhead.
@@ -111,10 +128,7 @@
       }
       return [...entries.values()];
     }
-    if (name === "bccAddress") {
-      const address = typeof value === "string" ? value.trim() : "";
-      return address === "" || isValidEmail(address) ? address : "";
-    }
+    if (name === "bccAddress") return parseBccAddresses(value)?.join(",") ?? "";
     return typeof value === "boolean" ? value : defaults[name];
   }
 
@@ -135,9 +149,12 @@
       if (choices[name]) {
         if (!choices[name].includes(value)) throw new TypeError("Unknown appearance choice.");
       } else if (name === "bccAddress") {
-        if (typeof value !== "string" || (value.trim() !== "" && !isValidEmail(value.trim()))) {
-          throw new TypeError("Enter one valid email address.");
+        const addresses = parseBccAddresses(value);
+        if (!addresses || (patch.autoBccEnabled === true && !addresses.length)) {
+          throw new TypeError("Enter valid BCC addresses separated by commas with no spaces.");
         }
+        stored[keys[name]] = addresses.join(",");
+        continue;
       } else if (name === "customLabelOrder") {
         if (!validOrder(value)) throw new TypeError("Label order is too large or invalid.");
       } else if (name === "sidebarHiddenSublabels") {
@@ -203,6 +220,6 @@
     const key = await readingLayoutKey(account);
     await chrome.storage.sync.set({[key]:true});
   }
-  app.settings = Object.freeze({ defaults, choices, load, save, subscribe, isValidEmail,
+  app.settings = Object.freeze({ defaults, choices, load, save, subscribe, isValidEmail, parseBccAddresses,
     readingLayoutHandled, markReadingLayoutHandled });
 })();

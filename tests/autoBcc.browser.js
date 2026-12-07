@@ -7,6 +7,7 @@
   app.messageList.start({ appleMailMessageListEnabled: true });
   const address = "archive@example.com";
   const nextAddress = "next@example.com";
+  const list = [address, nextAddress].join(",");
   const result = document.getElementById("results");
   const log = [];
   const settle = () => new Promise(resolve => setTimeout(resolve, 360));
@@ -18,7 +19,7 @@
     return node;
   }
   function compose({ mode = "new", initial = {}, floating = false, delayed = false, deferReveal = false,
-    deferCompaction = false, reject = false, focus = true, identity, onExpand } = {}) {
+    deferCompaction = false, reject = false, focus = true, identity, onExpand, editorInForm = false } = {}) {
     const region = element("section", { role: "region" });
     if (identity) region.setAttribute("data-compose-id", identity);
     const form = element("form");
@@ -50,10 +51,10 @@
         if (event.key !== "Enter") return;
         event.preventDefault();
         attempts++;
-        if (reject) return;
+        if (reject === true || reject === attempts) return;
         const value = input.value;
         const commit = () => { addChip(kind, value); input.value = ""; };
-        if (delayed) setTimeout(commit, 120); else commit();
+        if (delayed === true || delayed === attempts) setTimeout(commit, 120); else commit();
       });
     }
     rows.CC.hidden = !initial.CC;
@@ -100,7 +101,8 @@
     fields.hidden = inline;
     summary.hidden = !inline;
     form.append(marker, fields, summary);
-    region.append(form, editor);
+    region.append(form);
+    (editorInForm ? form : region).append(editor);
     document.getElementById(floating ? "floating" : "workspace").append(region);
     if (focus) (inline ? editor : boxes.To).focus();
     return { form, region, editor, boxes, fields, addChip, showBcc, compactRecipients,
@@ -129,17 +131,20 @@
       assert(document.activeElement === (mode === "new" ? draft.boxes.To : draft.editor), "focus restored");
     });
   }
-  await test("ready New Compose adds BCC before paint and returns directly to To", async () => {
+  await test("two ready BCC addresses commit before paint with one focus handoff", async () => {
+    app.autoBcc.update({ bccAddress: list });
     const draft = compose({ floating: true });
     const focusChanges = [];
     draft.form.addEventListener("focusin", event => focusChanges.push(event.target));
     await Promise.resolve();
     await Promise.resolve();
-    assert(draft.chips().length === 1, "BCC committed in the initial microtasks");
+    assert(draft.chips().map(chip => chip.dataset.hovercardId).reverse().join(",") === list,
+      "two addresses committed in order in the initial microtasks");
     assert(focusChanges.length === 2 && focusChanges[0] === draft.boxes.BCC && focusChanges[1] === draft.boxes.To,
       "one visit to BCC and one return to To");
   });
   await test("reply recipient setup finishes before an intermediate header paints", async () => {
+    app.autoBcc.update({ bccAddress: list });
     const draft = compose({ mode: "reply" });
     let sampledFrames = 0;
     let intermediateFrames = 0;
@@ -152,7 +157,7 @@
     frame = requestAnimationFrame(sample);
     try {
       await settle();
-      assert(draft.chips().length === 1, "BCC committed");
+      assert(draft.chips().length === 2, "both BCC addresses committed");
       assert(sampledFrames > 0, "browser rendered frames during setup");
       assert(intermediateFrames === 0, "no expanded header frames");
       assert(draft.fields.hidden && document.activeElement === draft.editor, "compact header and editor focus restored");
@@ -243,8 +248,9 @@
     assert(old.attempts === 0 && next.attempts === 1 && next.chips().length === 1, "only replacement inserted");
   });
   await test("late native compose identity preserves removal through replacement", async () => {
-    const old = compose(); old.region.setAttribute("data-compose-id", "late-identity"); await settle();
-    old.chips()[0].remove(); await settle(); old.close();
+    const old = compose(); await settle();
+    old.region.setAttribute("data-compose-id", "late-identity");
+    old.chips()[0].remove(); old.close();
     const next = compose({ floating:true }); next.region.setAttribute("data-compose-id", "late-identity"); await settle();
     assert(next.attempts === 0 && next.chips().length === 0, "late identity recovers existing decision");
   });
@@ -271,6 +277,74 @@
     const draft = compose({ delayed: true });
     for (let i = 0; i < 100; i++) draft.form.append(element("span"));
     await settle(); await settle(); assert(draft.chips().length === 1 && draft.attempts === 1, "one asynchronous commit");
+  });
+  await test("a mixed BCC list skips staged and committed recipient matches", async () => {
+    app.autoBcc.update({ bccAddress: "in-to@example.com,in-cc@example.com,in-bcc@example.com," + list + ",Archive@EXAMPLE.COM" });
+    const draft = compose({ initial: { To: ["In-to@example.com"], BCC: ["IN-BCC@example.com"], CC: [] } });
+    draft.boxes.CC.value = "in-cc@example.com";
+    await settle();
+    assert(draft.attempts === 2 && draft.chips().length === 3, "only the missing unique addresses are added");
+    assert(draft.boxes.CC.value === "in-cc@example.com", "pending user text remains intact");
+  });
+  await test("delayed inline commit preserves live typing and resumes from the latest caret", async () => {
+    app.autoBcc.update({ bccAddress: list });
+    const draft = compose({ mode: "reply", delayed: 1 });
+    const top = bodyOffset(draft);
+    await new Promise(resolve => setTimeout(resolve, 35));
+    assert(draft.attempts === 1 && draft.chips().length === 0, "second attempt waits for confirmation");
+    assert(document.activeElement === draft.editor && bodyOffset(draft) === top, "editor stays available");
+    draft.editor.firstChild.insertData(0, "Typed ");
+    document.getSelection().collapse(draft.editor.firstChild, 6);
+    await settle();
+    assert(draft.attempts === 2 && draft.chips().length === 2, "second address added after delayed confirmation");
+    assert(document.activeElement === draft.editor && document.getSelection().focusOffset === 6 &&
+      draft.editor.textContent.startsWith("Typed "), "typed text and latest caret retained");
+    assert(draft.fields.hidden && bodyOffset(draft) === top, "inline body stays in place");
+  });
+  await test("pop-out resumes a confirmed partial list without re-adding a removed chip", async () => {
+    const third = "third@example.com";
+    app.autoBcc.update({ bccAddress: list + "," + third });
+    const old = compose({ identity: "multi-popout", delayed: 2 });
+    await Promise.resolve();
+    assert(old.attempts === 2 && old.chips().length === 1, "second attempt is in flight");
+    old.chips()[0].remove();
+    old.close();
+    const next = compose({ identity: "multi-popout", floating: true, initial: { BCC: [nextAddress] } });
+    await settle();
+    assert(next.attempts === 1 && next.chips().map(chip => chip.dataset.hovercardId).join(",") ===
+      third + "," + nextAddress, "only remaining address added");
+  });
+  await test("a draft that cannot confirm its second recipient stops at its original deadline", async () => {
+    app.autoBcc.update({ bccAddress: list + ",third@example.com" });
+    const draft = compose({ reject: 2 });
+    await settle();
+    assert(draft.attempts === 2 && draft.chips().length === 1, "second attempt is in flight");
+    await new Promise(resolve => setTimeout(resolve, 4800));
+    draft.addChip("BCC", nextAddress);
+    draft.boxes.BCC.value = "";
+    await settle();
+    assert(draft.attempts === 2, "late chip cannot resume expired work");
+    assert(draft.chips().some(chip => chip.dataset.hovercardId === address), "earlier recipient kept");
+  });
+  await test("long list yields to typing and draft switching, then honours cancellation", async () => {
+    const many = Array.from({ length: 290 }, (_, index) => `recipient${index}@example.com`);
+    app.autoBcc.update({ bccAddress: many.join(",") });
+    const draft = compose({ editorInForm: true });
+    const other = compose({ editorInForm: true });
+    await Promise.resolve();
+    assert(draft.attempts + other.attempts <= 2, "shared budget applies across both drafts");
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    other.editor.focus();
+    other.editor.firstChild.appendData(" Typing");
+    document.getSelection().collapse(other.editor.firstChild, 4);
+    assert(draft.attempts < many.length && other.attempts < many.length, "a frame rendered before either list drained");
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(document.activeElement === other.editor && document.getSelection().focusOffset === 4 &&
+      other.editor.textContent.endsWith(" Typing"), "active draft keeps typed text and caret");
+    app.autoBcc.update({ autoBccEnabled: false });
+    const attempts = draft.attempts + other.attempts;
+    await settle();
+    assert(draft.attempts + other.attempts === attempts, "changing settings cancels remaining additions");
   });
   await test("rejected commit is never retried", async () => {
     const draft = compose({ reject: true }); await settle();

@@ -44,7 +44,7 @@ MAKE IT FEEL LIKE YOURS
 Follow your system appearance or choose Light or Dark, with eight accent colors. Most tools start enabled. You can change individual features, and existing saved preferences are preserved.
 
 OPTIONAL AUTO BCC
-Add one configured BCC address to new messages, replies, Reply All and forwards. Auto BCC starts off with no saved address. Its saved address can sync across Gmail accounts and browsers. Enable it only for an authorized recipient, and review recipients before sending.
+Add your configured BCC addresses to new messages, replies, Reply All and forwards. Separate addresses with commas and no spaces. Auto BCC starts off with no saved addresses. The saved list can apply across Gmail accounts and synced browsers. Use only authorized addresses and review recipients before sending.
 
 YOUR MAIL STAYS WITH GMAIL
 Mail features run locally in your browser. They use Gmail page content, including sender and recipient addresses, to provide the tools you enable. Gmail message content, BCC preferences, label names and Gmail account addresses are not uploaded to our service. These local uses still count as data handling under Chrome Web Store rules.
@@ -123,8 +123,8 @@ Remove obsolete reviewer credentials from the private dashboard field.
 4. On a fresh account, verify the native right reading pane starts at about 25/75 and both app rails are collapsed. Use the visible right-edge arrow to toggle the Workspace panel. Existing saved layout choices remain respected.
 5. Open a multi-message thread and verify newest-first presentation and
    message-only zoom. These start enabled and can be disabled independently.
-6. Auto BCC defaults off. Test only in a fictional draft addressed to a review
-   account and inspect the BCC field before sending any test mail.
+6. Auto BCC defaults off. Save `archive@example.com,crm@example.com` and confirm
+   that both addresses appear as separate BCC recipients in an unsent test draft.
 7. Inspect label organization and the native floating reply controls. Actions
    use Gmail's own draft and message behavior.
 8. Choose Pause Gmail Pro and withdraw consent. Mail features stop; existing

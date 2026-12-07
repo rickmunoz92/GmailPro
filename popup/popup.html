@@ -34,8 +34,8 @@
         <h2 id="consent-title">Your mail. Your choice.</h2>
         <form id="consent-form">
           <p class="feature-description">Gmail Pro reads Gmail page content locally, including messages, senders, recipients, account addresses, labels and read status, to run the tools you enable. Label cleanup reminders are coming soon and disabled in this release. This release does not connect to the Gmail API for reminder checks. Mail data is not sent to our billing service.</p>
-          <p class="field-hint">Settings include your BCC address, label names and Gmail account addresses. They can sync through Google Chrome Sync. The free release does not make automatic subscription checks. Optional management of an existing purchase sends its license to our service and Stripe. <a data-legal-link="privacyURL" href="https://gmail-pro.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a>.</p>
-          <p class="field-hint">Shortcuts can send, archive or delete mail. Label and reading-layout changes can persist in Gmail. Auto BCC starts off; if enabled, its one synced address applies across Gmail accounts. Verify recipients and permissions before sending.</p>
+          <p class="field-hint">Settings include your BCC addresses, label names and Gmail account addresses. They can sync through Google Chrome Sync. The free release does not make automatic subscription checks. Optional management of an existing purchase sends its license to our service and Stripe. <a data-legal-link="privacyURL" href="https://gmail-pro.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a>.</p>
+          <p class="field-hint">Shortcuts can send, archive or delete mail. Label and reading-layout changes can persist in Gmail. Auto BCC starts off. If enabled, the saved BCC addresses can apply across Gmail accounts and synced browsers. Verify recipients and permissions before sending.</p>
           <label class="consent-choice"><input id="consent-adult" type="checkbox" required><span>I am an adult accepting for myself, or the parent/legal guardian accepting and permitting use for a child age 13 or older.</span></label>
           <label class="consent-choice"><input id="consent-agree" type="checkbox" required><span>I agree to the <a data-legal-link="termsURL" href="https://gmail-pro.netlify.app/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, acknowledge the Privacy Policy, and authorize the data handling described above.</span></label>
           <button id="accept-terms" type="submit" disabled>Agree and enable Gmail Pro</button>
@@ -53,7 +53,7 @@
           <p class="field-hint">Start with 30 days free, then US$0.99/month or US$10/year. Payment details required. Cancel before the trial ends to avoid the first charge. Automatically renews afterward.</p>
           <div class="subscription-buttons"><button type="button" data-plan="month">30 days free · $0.99/mo</button><button type="button" data-plan="year">30 days free · $10/yr</button></div>
           <p id="sales-readiness" class="field-hint" hidden>New subscriptions will open after setup is complete. Existing license activation remains available.</p>
-          <p class="field-hint">Checkout opens on Stripe. The billing service receives a random purchase token and subscription status; your email messages, BCC address, and labels are never sent to it.</p>
+          <p class="field-hint">Checkout opens on Stripe. The billing service receives a random purchase token and subscription status. Your email messages, BCC addresses, and labels are never sent to it.</p>
         </div>
         <div id="subscription-pending" hidden><p id="pending-plan" class="field-hint"></p><p class="field-hint">After completing Stripe Checkout, return here to finish activation.</p><button id="continue-purchase" type="button" data-plan="month">Continue Checkout</button><button id="finish-purchase" type="button">Finish activation</button></div>
         <div id="subscription-manage" hidden><button id="manage-subscription" type="button">Manage subscription</button><button id="refresh-subscription" class="quiet-button" type="button">Refresh status</button></div>
@@ -129,10 +129,12 @@
             <div class="appearance-setting"><label for="reply-all-shortcut">⇧⌘R — Reply All</label><label class="switch"><input id="reply-all-shortcut" type="checkbox" role="switch" aria-label="Command Shift R to reply all" aria-describedby="reply-shortcut-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
             <div class="appearance-setting"><label for="forward-shortcut">⇧⌘F — Forward</label><label class="switch"><input id="forward-shortcut" type="checkbox" role="switch" aria-label="Command Shift F to forward"><span class="switch-track" aria-hidden="true"></span></label></div>
             <p class="field-hint" id="reply-shortcut-hint">Uses the open thread and your floating composer preferences. ⌘R still refreshes Gmail. Reply All replaces Chrome’s ⇧⌘R hard reload shortcut; turn it off to restore that shortcut.</p>
+            <div class="appearance-setting"><label for="save-thread-pdf-shortcut">⌘⇧P — Save thread as PDF</label><label class="switch"><input id="save-thread-pdf-shortcut" type="checkbox" role="switch" aria-label="Command Shift P to save the thread as a PDF" aria-describedby="save-thread-pdf-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
+            <p class="field-hint" id="save-thread-pdf-hint">Downloads a PDF of the open conversation, including collapsed replies, to your Chrome download location.</p>
             <p class="field-hint">New message: Gmail’s C shortcut works when Gmail keyboard shortcuts are on. Chrome reserves ⌘N for New Window.</p>
             <p class="field-hint">Save preferences to apply. Active only in Gmail on Mac. Gmail’s E, Z and ⌘Enter shortcuts remain available.</p>
           </section>
-          <details class="advanced-settings"><summary>Mail tools &amp; advanced appearance</summary>
+          <details class="advanced-settings" open><summary>Mail tools &amp; advanced appearance</summary>
           <section class="feature-card" aria-labelledby="bcc-title">
             <div class="feature-heading">
               <div class="feature-copy"><span class="eyebrow">COMPOSE</span><h2 id="bcc-title">Auto BCC</h2></div>
@@ -141,11 +143,15 @@
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
-            <p class="feature-description" id="bcc-description">Add one authorized BCC address to outgoing mail. This setting can sync across your Gmail accounts.</p>
+            <p class="feature-description" id="bcc-description">Add your authorized BCC addresses to new messages, replies, Reply All, and forwards. This list can apply across Gmail accounts and synced browsers.</p>
             <div class="address-field">
-              <label for="bcc-address">BCC address</label>
-              <input id="bcc-address" name="bccAddress" type="email" placeholder="you@example.com" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="address-hint address-error">
-              <p class="field-hint" id="address-hint">For new emails, replies, reply all, and forwards.</p>
+              <div id="bcc-address-editor">
+                <label for="bcc-address">BCC addresses</label>
+                <textarea id="bcc-address" name="bccAddress" rows="2" placeholder="archive@example.com,crm@example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="address-hint address-error"></textarea>
+                <p class="field-hint" id="address-hint">Type or paste addresses. Separate them with commas and no spaces.</p>
+              </div>
+              <p id="bcc-address-summary" class="field-hint" hidden></p>
+              <a id="open-bcc-in-tab" class="field-hint" href="popup.html#bcc-address" target="_blank" rel="noopener" aria-describedby="address-error">Open BCC settings in a tab</a>
               <p class="field-error" id="address-error" aria-live="polite" hidden></p>
             </div>
           </section>

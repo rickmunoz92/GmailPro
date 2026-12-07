@@ -34,12 +34,16 @@ select { min-width: 155px; padding: 5px 8px; border: 1px solid var(--gp-border);
 .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--gp-text-primary); }
 .switch input:checked + .switch-track { border-color: var(--gp-accent); background: var(--gp-accent); }
 .switch input:checked + .switch-track::after { transform: translateX(14px); background: var(--gp-accent-contrast); }
-.switch input:focus-visible + .switch-track, :is(button, select, summary, input[type="email"]):focus-visible { outline: 2px solid var(--gp-accent-ui); outline-offset: 3px; }
+.switch input:focus-visible + .switch-track, :is(button, select, summary, #bcc-address):focus-visible { outline: 2px solid var(--gp-accent-ui); outline-offset: 3px; }
 fieldset:disabled { opacity: .65; }
 .address-field { margin-top: 12px; }
 .address-field label { display: block; margin-bottom: 7px; font-size: 12px; }
-input[type="email"] { width: 100%; padding: 9px; border: 1px solid var(--gp-border); border-radius: 5px; color: var(--gp-text-primary); background: var(--gp-bg-primary); }
-input[type="email"]::placeholder { color: var(--gp-text-muted); }
+#bcc-address { display: block; width: 100%; padding: 9px; border: 1px solid var(--gp-border); border-radius: 5px; color: var(--gp-text-primary); background: var(--gp-bg-primary); font: inherit; resize: none; }
+#bcc-address::placeholder { color: var(--gp-text-muted); }
+#bcc-address-summary { color: var(--gp-text-primary); white-space: pre-line; overflow-wrap: anywhere; }
+#open-bcc-in-tab { display: inline-block; }
+#open-bcc-in-tab.bcc-edit-link { padding: 7px 10px; border: 1px solid var(--gp-border); border-radius: 5px; color: var(--gp-text-primary); background: var(--gp-bg-tertiary); text-decoration: none; }
+#open-bcc-in-tab.bcc-edit-link:hover { background: var(--gp-hover); }
 .field-hint, .field-error { margin-top: 9px; font-size: 11px; line-height: 1.5; }
 .field-hint { color: var(--gp-text-muted); }
 .field-error, #save-status[data-state="error"] { color: var(--gp-text-primary); font-weight: 600; }

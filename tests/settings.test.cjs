@@ -61,9 +61,9 @@ for (const mode of ['idle-only', 'early-and-idle', 'unaccepted', 'stale-manifest
   let accepted = mode !== 'unaccepted', reads = 0, writes = 0;
   const stored = { [prefix+'appleMailModeEnabled']:false, [prefix+'autoBccEnabled']:true, [prefix+'bccAddress']:'archive@example.test' };
   const context = vm.createContext({
-    navigator:{platform:'MacIntel'}, TextEncoder, setTimeout, clearTimeout,
+    navigator:{platform:'MacIntel'}, TextEncoder, TextDecoder, setTimeout, clearTimeout,
     document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
-    window:{addEventListener(type,listener){if(type==='pagehide')pagehide.add(listener);},removeEventListener(){}},
+    window:{atob,btoa,addEventListener(type,listener){if(type==='pagehide')pagehide.add(listener);},removeEventListener(){}},
     chrome:{
       runtime:{onMessage:{addListener:fn=>messages.add(fn),removeListener:fn=>messages.delete(fn)},
         async sendMessage(message){assert.equal(message.type,'gmail-pro-consent');assert.equal(message.action,'status');return {ok:true,status:{accepted}};}},
@@ -107,7 +107,7 @@ for (const mode of ['idle-only', 'early-and-idle', 'unaccepted', 'stale-manifest
 
 test("defaults are safe and startup neither persists nor subscribes", async () => {
   const f = fixture();
-  assert.deepEqual(plain(await f.settings.load()), { appleMailModeEnabled: true, headerCollapsed: true, leftRailCollapsed: true, rightRailCollapsed: true, appearanceTheme: "system", accentColor: "blue", floatingReplyEnabled: true, floatingReplyAllEnabled: true, floatingForwardEnabled: true, archiveShortcutEnabled: true, deleteShortcutEnabled: true, readShortcutEnabled: true, expandShortcutEnabled: true, sendShortcutEnabled: true, undoShortcutEnabled: true, replyAllShortcutEnabled: true, forwardShortcutEnabled: true, autoBccEnabled: false, bccAddress: "", newestEmailFirstEnabled: true, appleMailMessageListEnabled: true, autoPagingEnabled: true, messageZoomEnabled: true, customLabelOrderEnabled: true, labelReminder3MonthsEnabled: true, labelReminder6MonthsEnabled: true, labelReminder12MonthsEnabled: true, customLabelOrder: [], sidebarHiddenSublabels: [] });
+  assert.deepEqual(plain(await f.settings.load()), { appleMailModeEnabled: true, headerCollapsed: true, leftRailCollapsed: true, rightRailCollapsed: true, appearanceTheme: "system", accentColor: "blue", floatingReplyEnabled: true, floatingReplyAllEnabled: true, floatingForwardEnabled: true, archiveShortcutEnabled: true, deleteShortcutEnabled: true, readShortcutEnabled: true, expandShortcutEnabled: true, sendShortcutEnabled: true, undoShortcutEnabled: true, replyAllShortcutEnabled: true, forwardShortcutEnabled: true, saveThreadPdfShortcutEnabled: true, autoBccEnabled: false, bccAddress: "", newestEmailFirstEnabled: true, appleMailMessageListEnabled: true, autoPagingEnabled: true, messageZoomEnabled: true, customLabelOrderEnabled: true, labelReminder3MonthsEnabled: true, labelReminder6MonthsEnabled: true, labelReminder12MonthsEnabled: true, customLabelOrder: [], sidebarHiddenSublabels: [] });
   assert.equal(f.writes, 0);
   assert.equal(f.listeners.size, 0);
 });
@@ -150,16 +150,37 @@ test('workspace choices save independently and account initialization markers ca
 test("partial saves trim the address and preserve unrelated preferences", async () => {
   const f = fixture({ [prefix + "newestEmailFirstEnabled"]: true, unrelated: "keep" });
   await f.settings.save({ autoBccEnabled: true, bccAddress: " Person+archive@example.com " });
-  assert.deepEqual(plain(await f.settings.load()), { appleMailModeEnabled: true, headerCollapsed: true, leftRailCollapsed: true, rightRailCollapsed: true, appearanceTheme: "system", accentColor: "blue", floatingReplyEnabled: true, floatingReplyAllEnabled: true, floatingForwardEnabled: true, archiveShortcutEnabled: true, deleteShortcutEnabled: true, readShortcutEnabled: true, expandShortcutEnabled: true, sendShortcutEnabled: true, undoShortcutEnabled: true, replyAllShortcutEnabled: true, forwardShortcutEnabled: true, autoBccEnabled: true, bccAddress: "Person+archive@example.com", newestEmailFirstEnabled: true, appleMailMessageListEnabled: true, autoPagingEnabled: true, messageZoomEnabled: true, customLabelOrderEnabled: true, labelReminder3MonthsEnabled: true, labelReminder6MonthsEnabled: true, labelReminder12MonthsEnabled: true, customLabelOrder: [], sidebarHiddenSublabels: [] });
+  assert.deepEqual(plain(await f.settings.load()), { appleMailModeEnabled: true, headerCollapsed: true, leftRailCollapsed: true, rightRailCollapsed: true, appearanceTheme: "system", accentColor: "blue", floatingReplyEnabled: true, floatingReplyAllEnabled: true, floatingForwardEnabled: true, archiveShortcutEnabled: true, deleteShortcutEnabled: true, readShortcutEnabled: true, expandShortcutEnabled: true, sendShortcutEnabled: true, undoShortcutEnabled: true, replyAllShortcutEnabled: true, forwardShortcutEnabled: true, saveThreadPdfShortcutEnabled: true, autoBccEnabled: true, bccAddress: "Person+archive@example.com", newestEmailFirstEnabled: true, appleMailMessageListEnabled: true, autoPagingEnabled: true, messageZoomEnabled: true, customLabelOrderEnabled: true, labelReminder3MonthsEnabled: true, labelReminder6MonthsEnabled: true, labelReminder12MonthsEnabled: true, customLabelOrder: [], sidebarHiddenSublabels: [] });
   assert.equal(f.data.unrelated, "keep");
   assert.equal(f.writes, 1);
   await f.settings.save({});
   assert.equal(f.writes, 1);
 });
 
+test("Auto BCC lists round-trip on the existing sync key and deduplicate in entry order", async () => {
+  const key = prefix + "bccAddress";
+  const f = fixture({ [key]: "prior@example.com" });
+  assert.equal((await f.settings.load()).bccAddress, "prior@example.com");
+  await f.settings.save({ bccAddress: " Archive@example.com,crm+tag@example.com,archive@EXAMPLE.com " });
+  const saved = "Archive@example.com,crm+tag@example.com";
+  assert.equal(f.data[key], saved);
+  assert.equal((await f.settings.load()).bccAddress, saved);
+  const patches = [];
+  f.settings.subscribe(patch => patches.push(patch.bccAddress));
+  const emit = [...f.listeners][0];
+  emit({ [key]: { newValue: "New@example.com,a@example.com,new@example.com" } }, "sync");
+  emit({ [key]: { newValue: "a@example.com," } }, "sync");
+  assert.deepEqual(patches, ["New@example.com,a@example.com", ""]);
+});
+
 test("invalid, unknown, and mixed-invalid updates do not write anything", async () => {
   const f = fixture();
-  for (const patch of [null, [], { unknown: true }, { autoBccEnabled: "yes" }, { bccAddress: "a@example.com,b@example.com" }, { bccAddress: "a@b..com" }, { autoBccEnabled: true, bccAddress: "bad" }]) {
+  const invalidLists = ["a@example.com, b@example.com", "a@example.com ,b@example.com",
+    "a@exam\nple.com,b@example.com", "a@example.com,", "a@example.com,,b@example.com",
+    "a@example.com;b@example.com", "a@example.com,a@b..com", "a@example.com,".repeat(600) + "b@example.com"];
+  for (const patch of [null, [], { unknown: true }, { autoBccEnabled: "yes" },
+    { autoBccEnabled: true, bccAddress: "" }, { autoBccEnabled: true, bccAddress: "bad" },
+    ...invalidLists.map(bccAddress => ({ bccAddress }))]) {
     await assert.rejects(f.settings.save(patch));
   }
   assert.equal(f.writes, 0);
@@ -596,7 +617,7 @@ test("appearance lifecycle deduplicates and removes delegated listeners without 
   f.run("content/appearance.js"); assert.equal(feature, f.context.GmailPro.appearance);
 });
 
-for (const name of ["floatingReplyEnabled", "floatingReplyAllEnabled", "floatingForwardEnabled", "archiveShortcutEnabled", "deleteShortcutEnabled", "readShortcutEnabled", "expandShortcutEnabled", "sendShortcutEnabled", "undoShortcutEnabled", "replyAllShortcutEnabled", "forwardShortcutEnabled", "labelReminder3MonthsEnabled", "labelReminder6MonthsEnabled", "labelReminder12MonthsEnabled"]) {
+for (const name of ["floatingReplyEnabled", "floatingReplyAllEnabled", "floatingForwardEnabled", "archiveShortcutEnabled", "deleteShortcutEnabled", "readShortcutEnabled", "expandShortcutEnabled", "sendShortcutEnabled", "undoShortcutEnabled", "replyAllShortcutEnabled", "forwardShortcutEnabled", "saveThreadPdfShortcutEnabled", "labelReminder3MonthsEnabled", "labelReminder6MonthsEnabled", "labelReminder12MonthsEnabled"]) {
   test(`${name} defaults on, saves independently, validates and resets on deletion`, async () => {
     const f = fixture();
     assert.equal((await f.settings.load())[name], true);
