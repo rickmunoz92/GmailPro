@@ -37,6 +37,9 @@
     const next = await status();
     // Delivery failure must not turn a successful durable save into an error.
     await notify().catch(() => {});
+    if (next.accepted && message.action === 'accept') {
+      await globalThis.GmailProBootstrap?.activateOpenMailboxes().catch(() => {});
+    }
     return { ok: true, status: next };
   }
   chrome.runtime.onMessage.addListener((message, sender, respond) => {

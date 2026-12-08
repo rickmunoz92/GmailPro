@@ -4,6 +4,13 @@ Prepared November 4, 2026 for Rick Munoz, Colorado, USA. This is a product and
 implementation risk review, with proposed terms for qualified counsel to review;
 it is not a legal opinion or a promise that claims cannot be brought.
 
+## Next release review
+
+The one-click **Agree and enable Gmail Pro** button states the adult or guardian
+confirmation and affirmative agreement alongside the disclosure. Before
+distributing this flow, align the hosted Terms wording with that button. Keep
+existing versioned policy snapshots available.
+
 ## Decisions and changes
 
 - Operator: Rick Munoz personally. No company, registered address, trademark

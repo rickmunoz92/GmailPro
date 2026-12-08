@@ -2,12 +2,17 @@
 
 if (typeof importScripts === "function") {
   importScripts("../shared/billing-config.js", "../shared/legal-config.js", "../shared/settings.js",
-    "../shared/labelRecency.js", "consent.js", "billing.js", "labelReminders.js");
+    "../shared/labelRecency.js", "gmailBootstrap.js", "consent.js", "billing.js", "labelReminders.js");
 }
 
 // First use shows the disclosure in an extension page, without reading Gmail.
 chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html') });
+  if (details.reason === 'update') {
+    void GmailProConsentWorker.status().then(({ accepted }) => {
+      if (accepted) return GmailProBootstrap.activateOpenMailboxes();
+    }).catch(() => {});
+  }
 });
 
 // Only our top-level Gmail content script may request the existing settings UI.

@@ -679,12 +679,18 @@ test("header preference defaults to collapsed, preserves saved choices, syncs, a
 });
 
 test('sidebar settings bridge validates sender and reuses popup with safe fallback', async () => {
-  let listener, installed; const calls=[];
+  let listener, installed, accepted = false; const calls=[];
   const chrome={runtime:{onInstalled:{addListener:fn=>{installed=fn;}},id:'extension-id',getURL:path=>'chrome-extension://extension-id/'+path,onMessage:{addListener:fn=>{listener=fn;}}},
     action:{openPopup:async options=>{calls.push(['popup',options]);}},
     tabs:{create:async options=>{calls.push(['tab',options]);}}};
-  vm.runInNewContext(fs.readFileSync(path.join(root,'background/settings.js'),'utf8'),{chrome});
-  installed({reason:'update'}); assert.equal(calls.length,0);
+  vm.runInNewContext(fs.readFileSync(path.join(root,'background/settings.js'),'utf8'),{
+    chrome, GmailProConsentWorker: { status: async () => ({ accepted }) },
+    GmailProBootstrap: { activateOpenMailboxes: async () => calls.push(['activate']) }
+  });
+  installed({reason:'update'}); await new Promise(setImmediate); assert.equal(calls.length,0);
+  accepted = true;
+  installed({reason:'update'}); await new Promise(setImmediate);
+  assert.deepEqual(calls, [['activate']]); calls.length=0;
   installed({reason:'install'}); assert.deepEqual(plain(calls),[['tab',{url:'chrome-extension://extension-id/popup/popup.html'}]]); calls.length=0;
   const message={type:'gmail-pro-open-settings'}, sender={id:'extension-id',frameId:0,url:'https://mail.google.com/mail/u/0/',tab:{windowId:7}};
   for (const invalid of [{...sender,id:'other'},{...sender,frameId:1},{...sender,url:'https://example.com/'}]) {

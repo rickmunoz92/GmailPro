@@ -9,10 +9,12 @@
   "minimum_chrome_version": "118",
   "homepage_url": "https://gmail-pro.netlify.app",
   "host_permissions": [
-    "https://gmail-pro.netlify.app/*"
+    "https://gmail-pro.netlify.app/*",
+    "https://mail.google.com/*"
   ],
   "permissions": [
-    "storage"
+    "storage",
+    "scripting"
   ],
   "action": {
     "default_title": "Gmail Pro",

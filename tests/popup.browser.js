@@ -35,10 +35,19 @@
   });
   await test("first use requires explicit adult and terms agreement before showing settings", async () => {
     assert(!byId('consent-form').hidden && form.hidden && byId('settings-fields').disabled, 'features paused');
-    assert(!byId('consent-adult').checked && !byId('consent-agree').checked && byId('accept-terms').disabled, 'no preselected agreement');
-    byId('consent-adult').checked = true; byId('consent-adult').dispatchEvent(new Event('change', {bubbles:true}));
-    assert(byId('accept-terms').disabled, 'adult confirmation alone cannot enable features');
-    byId('consent-agree').checked = true; byId('consent-agree').dispatchEvent(new Event('change', {bubbles:true}));
+    assert(!store.agreement.accepted && !byId('accept-terms').disabled, 'agreement requires clicking the enabled button');
+    assert(byId('consent-acknowledgment').textContent.includes('adult of legal contracting age'), 'adult or guardian attestation stays beside the button');
+    for (const mode of ['light', 'dark']) {
+      document.documentElement.dataset.gpTheme = mode;
+      const button = byId('accept-terms');
+      for (const [accent, expected] of [['green', 'rgb(40, 123, 70)'], ['purple', 'rgb(128, 80, 189)']]) {
+        document.documentElement.dataset.gpAccent = accent;
+        assert(getComputedStyle(button).backgroundColor === expected, 'enabled consent button uses the active accent');
+      }
+      button.disabled = true;
+      assert(getComputedStyle(button).backgroundColor !== 'rgb(128, 80, 189)', 'disabled consent button uses the inactive surface');
+      button.disabled = false;
+    }
     store.failConsentWrite = true; byId('consent-form').requestSubmit(); await settle();
     assert(form.hidden && byId('consent-status').textContent.includes('Could not save'), 'failed save stays paused');
     store.failConsentWrite = false; byId('consent-form').requestSubmit(); await settle();
@@ -334,7 +343,7 @@
   await test("withdrawing consent hides settings while keeping support and subscription help available", async () => {
     byId('withdraw-consent').click(); await settle();
     assert(form.hidden && byId('settings-fields').disabled && !byId('consent-form').hidden, 'paused and disabled');
-    assert(!byId('consent-adult').checked && !byId('consent-agree').checked, 'renewed acceptance is explicit');
+    assert(!store.agreement.accepted && !byId('accept-terms').disabled, 'renewed acceptance requires another click');
     assert(byId('consent-status').textContent.includes('Free access requires no payment'), 'billing distinction explained');
     assert(document.querySelector('footer a[href$="/support"]'), 'support remains accessible');
     assert(document.querySelector('.subscription-card'), 'billing remains accessible');

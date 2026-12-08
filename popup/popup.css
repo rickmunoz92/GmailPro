@@ -7,8 +7,6 @@ main { padding: 20px; }
 h1, h2, p { margin: 0; }
 button, input, select { font: inherit; }
 [hidden] { display: none !important; }
-.consent-choice { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; font-size: 13px; line-height: 1.5; }
-.consent-choice input { width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 16px; accent-color: var(--gp-accent, #0a84ff); }
 .consent-card a { text-decoration: underline; }
 .consent-card button { white-space: normal; }
 .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
@@ -53,6 +51,18 @@ button { flex-shrink: 0; padding: 8px 10px; border: 1px solid var(--gp-border); 
 button:hover:enabled { background: var(--gp-hover); }
 #save-button:enabled { color: var(--gp-accent-contrast); background: var(--gp-accent); border-color: var(--gp-accent); }
 #save-button:hover:enabled { background: var(--gp-accent-hover); }
+#accept-terms { font-weight: 650; }
+#accept-terms:enabled {
+  color: var(--gp-accent-contrast);
+  background: var(--gp-consent-accent, var(--gp-accent));
+  border-color: var(--gp-consent-accent, var(--gp-accent));
+}
+#accept-terms:hover:enabled { background: var(--gp-consent-hover, var(--gp-accent-hover)); }
+:root[data-gp-accent="blue"] #accept-terms {
+  /* Default blue needs a darker fill for readable small white text. */
+  --gp-consent-accent: var(--gp-accent-hover);
+  --gp-consent-hover: var(--gp-accent-active);
+}
 button:disabled { color: var(--gp-text-muted); cursor: default; }
 footer { padding-top: 12px; border-top: 1px solid var(--gp-border); text-align: center; color: var(--gp-text-muted); font-size: 10px; line-height: 1.7; }
 .privacy-title { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; }

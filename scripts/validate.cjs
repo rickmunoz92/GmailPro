@@ -13,16 +13,17 @@ assert.equal(manifest.name, "Gmail Pro");
 assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
 assert.ok(manifest.description.length <= 132, 'Chrome Web Store description is at most 132 characters');
 const reminders = require('../shared/labelRecency.js');
-assert.deepEqual(manifest.permissions, reminders.available ? ['storage', 'identity'] : ['storage']);
+assert.deepEqual(manifest.permissions, reminders.available ? ['storage', 'scripting', 'identity'] : ['storage', 'scripting']);
 assert.deepEqual(manifest.background, { service_worker: 'background/settings.js' });
-assert.deepEqual(manifest.host_permissions, ['https://gmail-pro.netlify.app/*']);
+assert.deepEqual(manifest.host_permissions, ['https://gmail-pro.netlify.app/*', 'https://mail.google.com/*']);
 assert.deepEqual(manifest.optional_host_permissions, reminders.available ? ['https://gmail.googleapis.com/*'] : undefined);
 if (!reminders.available) assert.equal(manifest.oauth2, undefined);
 if (manifest.oauth2) {
   assert.match(manifest.oauth2.client_id, /^[\w-]+\.apps\.googleusercontent\.com$/);
   assert.deepEqual(manifest.oauth2.scopes, ['https://www.googleapis.com/auth/gmail.readonly']);
 }
-for (const key of ["optional_permissions", "web_accessible_resources", "externally_connectable"]) {
+assert.equal(manifest.optional_permissions, undefined);
+for (const key of ["web_accessible_resources", "externally_connectable"]) {
   assert.equal(manifest[key], undefined, `Unexpected manifest capability: ${key}`);
 }
 assert.equal(manifest.content_scripts.length, 2);
@@ -42,7 +43,7 @@ assert.deepEqual(manifest.content_scripts[1].css, manifest.content_scripts[0].cs
   'Idle recovery must include the same local styles');
 assert.ok(manifest.content_security_policy.extension_pages.includes(reminders.available ? 'connect-src https://gmail-pro.netlify.app https://gmail.googleapis.com;' : 'connect-src https://gmail-pro.netlify.app;'));
 
-const references = [manifest.background.service_worker, 'background/billing.js', 'background/consent.js', manifest.action.default_popup, ...manifest.content_scripts.flatMap(content => [...content.js, ...(content.css || [])]),
+const references = [manifest.background.service_worker, 'background/billing.js', 'background/consent.js', 'background/gmailBootstrap.js', manifest.action.default_popup, ...manifest.content_scripts.flatMap(content => [...content.js, ...(content.css || [])]),
   ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon)];
 const html = fs.readFileSync(path.join(root, manifest.action.default_popup), "utf8");
 for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {

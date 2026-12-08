@@ -5,7 +5,7 @@ const legal = require('../shared/legal-config.js');
 const key = 'gmailPro.consent.v1', root = path.resolve(__dirname, '..');
 function fixture(record) {
   let listener, failWrite = false, hold;
-  const data = { [key]: record, 'gmailPro.billing.v1': { licenseKey: 'private' } }, notices = [];
+  const data = { [key]: record, 'gmailPro.billing.v1': { licenseKey: 'private' } }, notices = [], activations = [];
   const chrome = { storage: { local: {
     setAccessLevel: async value => assert.equal(value.accessLevel, 'TRUSTED_CONTEXTS'),
     get: async () => structuredClone(data),
@@ -14,14 +14,15 @@ function fixture(record) {
   } }, runtime: { id: 'ours', getURL: route => 'chrome-extension://ours/' + route,
     onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async m => notices.push(m) },
     tabs: { query: async () => [{ id: 1 }], sendMessage: async (_id, m) => notices.push(m) } };
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'background/consent.js'), 'utf8'), { chrome, GmailProLegal: legal });
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'background/consent.js'), 'utf8'), { chrome, GmailProLegal: legal,
+    GmailProBootstrap: { activateOpenMailboxes: async () => activations.push(data[key]?.adultConfirmed) } });
   const popup = { id: 'ours', url: chrome.runtime.getURL('popup/popup.html') };
   const gmail = { id: 'ours', tab: { id: 1 }, frameId: 0, url: 'https://mail.google.com/mail/u/0/' };
   const send = (action, values = {}, sender = popup) => new Promise(resolve => {
     assert.equal(listener({ type: 'gmail-pro-consent', action, ...values }, sender, resolve), true);
   });
   const agreement = { ...legal, adultConfirmed: true, agreed: true };
-  return { data, notices, popup, gmail, send, agreement, fail() { failWrite = true; }, hold(promise) { hold = promise; } };
+  return { data, notices, activations, popup, gmail, send, agreement, fail() { failWrite = true; }, hold(promise) { hold = promise; } };
 }
 test('only the extension popup can accept or withdraw; Gmail sees no credential', async () => {
   const f = fixture();
@@ -29,12 +30,14 @@ test('only the extension popup can accept or withdraw; Gmail sees no credential'
     { ...f.popup, url: f.popup.url + '?forged' }, { ...f.gmail, url: 'https://mail.google.com.evil/' }]) {
     assert.equal((await f.send('accept', f.agreement, sender)).ok, false);
   }
+  assert.deepEqual(f.activations, []);
   assert.equal((await f.send('accept', f.agreement)).status.accepted, true);
+  assert.deepEqual(f.activations, [true], 'Gmail initializes after the successful affirmative save');
   const status = await f.send('status', {}, f.gmail);
   assert.equal(status.status.accepted, true); assert.equal(JSON.stringify(status).includes('private'), false);
   assert.equal((await f.send('withdraw', {}, f.gmail)).ok, false);
 });
-test('missing, old or malformed records and unchecked or stale agreement fail closed', async () => {
+test('missing, old or malformed records and incomplete or stale agreement fail closed', async () => {
   for (const record of [undefined, {}, { termsVersion: 'old' }, { ...legal, acceptedAt: Date.now() + 50000, adultConfirmed: true }]) {
     assert.equal((await fixture(record).send('status')).status.accepted, false);
   }
@@ -43,6 +46,7 @@ test('missing, old or malformed records and unchecked or stale agreement fail cl
     assert.equal((await f.send('accept', { ...f.agreement, ...patch })).ok, false);
   }
   f.fail(); assert.equal((await f.send('accept', f.agreement)).ok, false);
+  assert.deepEqual(f.activations, []);
   assert.equal((await f.send('status')).status.accepted, false);
 });
 test('withdrawal is serialized after a pending save, preserves billing, and notifies open contexts', async () => {
