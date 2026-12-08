@@ -391,8 +391,10 @@ header changes. The right-split main wrapper fills Gmail’s measured viewport t
 remove its otherwise retained header-height allowance. Pane widths and scroll
 positions remain Gmail-owned.
 
-If the native header/search/toolbar cannot be identified, or compact search cannot
-fit even with the chevron hidden, Gmail’s original layout returns. Turning Apple Mail Mode off
+If even compact search runs out of room in the toolbar, a slim row holds the
+native search field while the Gmail banner stays collapsed. Widen the window to
+return search to the toolbar. If the native header, search or toolbar cannot be
+identified, Gmail’s original layout returns. Turning Apple Mail Mode off
 restores all native placement and removes the controller. No extra permissions,
 networking, saved queries, or message data are added. See [header layout QA](tests/headerLayout-QA.md).
 

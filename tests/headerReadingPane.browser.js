@@ -84,8 +84,9 @@
       reply.click(); assert(f.calls.at(-1) === 'Reply', 'native Reply still delegates');
     } else {
       const search = document.querySelector('[data-gp-header-action="search"]');
-      const edge = search && !search.hidden ? rect(search).left : rect(f.form).left;
-      assert(rect(group).right <= edge, 'toolbar message shortcuts clear search');
+      const searchBox = rect(search && !search.hidden ? search : f.form);
+      const actions = rect(group);
+      assert(actions.right <= searchBox.left || actions.top >= searchBox.bottom, 'toolbar message shortcuts clear search');
     }
   }
   async function idle(f, count = 120) {
@@ -204,11 +205,13 @@
     assert(active.top >= 0 && active.bottom <= innerHeight && document.activeElement.getAttribute('aria-label') === 'More email options', 'long message transfers focus to the visible native toolbar without scrolling');
     available(f); await idle(f);
   });
-  await test('width changes recover shortcuts and genuine native fallback remains stable', async () => {
+  await test('width changes keep search accessible and recover toolbar shortcuts', async () => {
     const f = await fixture(); f.select(1); await frames();
     const stateAt = async width => {
       workspace.style.width = width + 'px'; await frames();
-      return [f.form.hasAttribute('data-gp-toolbar-search'), !!workspace.querySelector('.gmail-pro-message-actions')?.checkVisibility(),
+      assert(rect(f.shell.querySelector('header')).height === 0, 'width changes keep the Gmail banner collapsed');
+      return [f.form.getAttribute('data-gp-toolbar-search'), f.shell.hasAttribute('data-gp-header-search-row'),
+        !!workspace.querySelector('.gmail-pro-message-actions')?.checkVisibility(),
         !!workspace.querySelector('.gmail-pro-toolbar-compose'), document.querySelector('[data-gp-header-action="toggle"]')?.hidden].join('/');
     };
     const transitions = [], boundaries = new Set(); let last;

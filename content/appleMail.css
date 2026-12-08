@@ -1066,6 +1066,9 @@ html.gmail-pro-apple-mail-mode :is(.w-asV, header[role="banner"])[data-gp-header
   border-block-width: 0 !important; overflow: visible !important;
   visibility: hidden;
 }
+html.gmail-pro-apple-mail-mode .w-asV[data-gp-header-collapsed][data-gp-header-search-row] {
+  height: 40px !important; min-height: 40px !important;
+}
 html.gmail-pro-apple-mail-mode form[data-gp-toolbar-search] {
   position: fixed !important;
   left: var(--gp-search-left) !important; top: var(--gp-search-top) !important;

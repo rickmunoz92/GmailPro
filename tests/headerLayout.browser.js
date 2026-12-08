@@ -422,7 +422,7 @@
     const f=aiMailboxFixture(true); f.main.firstElementChild.className='unknown-dashboard'; await start();
     assert(!f.root.hasAttribute('data-gp-mailboxes') && !workspace.querySelector('.gmail-pro-ai-toolbar') && rect(f.shell).height>0, 'unsupported dashboard fails safely');
   });
-  await test('AI Inbox sidebar survives toolbar Compose pressure, full fallback and recovery', async () => {
+  await test('AI Inbox sidebar survives toolbar Compose pressure, search row and recovery', async () => {
     const f = aiMailboxFixture(true);
     GmailPro.labelOrder.start({customLabelOrderEnabled:true,customLabelOrder:['mailbox/aiinbox','mailbox/inbox','label/Mgr','label/Projects','label/Internal']});
     await start(true);
@@ -441,7 +441,7 @@
     assert(f.form.hasAttribute('data-gp-toolbar-search'), 'compact header still fits without optional Compose'); check();
     await idleHeader(); check();
     workspace.style.width = '600px'; await settle();
-    assert(!f.form.hasAttribute('data-gp-toolbar-search') && rect(f.shell).height > 0, 'complete header fallback remains usable'); check();
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && rect(f.shell.querySelector('header')).height === 0, 'search remains reachable while the native header stays collapsed'); check();
     f.source.replaceWith(f.source.cloneNode(true)); await settle(); check();
     workspace.style.width = '1400px'; await settle();
     assert(workspace.querySelectorAll('.gmail-pro-toolbar-compose').length === 1, 'Compose recovers once space returns'); check();
@@ -707,7 +707,8 @@
     native.observe(f.toolbar, {attributes:true, attributeFilter:['style']});
     try {
       await start(true);
-      assert(!f.form.hasAttribute('data-gp-toolbar-search') && !document.documentElement.hasAttribute('data-gp-search-sort-active'), 'unfit search restores the native form and sort');
+      assert(f.shell.hasAttribute('data-gp-header-search-row') && f.form.getAttribute('data-gp-toolbar-search') === 'field', 'search gets its own row without showing the native banner');
+      assert(!document.documentElement.hasAttribute('data-gp-search-sort-active'), 'sort remains native when search cannot fit in the toolbar');
       await idleHeader();
       workspace.style.width = '1400px'; await settle();
       assert(f.form.hasAttribute('data-gp-toolbar-search') && rect(f.shell).height === 0 && f.sort.hasAttribute('data-gp-search-sort'), 'widening restores search, sorting and saved collapse');
@@ -717,7 +718,7 @@
   await test('failed layout recovers when native sort becomes recognizable without a resize', async () => {
     const f = searchSortFixture(840);
     f.sort.firstElementChild.textContent = 'Unsupported order'; await start(true);
-    assert(!f.form.hasAttribute('data-gp-toolbar-search'), 'unknown wide native sort falls back');
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && !f.sort.hasAttribute('data-gp-search-sort'), 'unknown wide native sort leaves the toolbar unchanged');
     f.sort.firstElementChild.textContent = 'Showing most relevant'; await settle();
     assert(f.form.hasAttribute('data-gp-toolbar-search') && rect(f.shell).height === 0 && f.sort.hasAttribute('data-gp-search-sort'), 'recognized native sort invalidates a failed layout');
     await idleHeader();
@@ -839,18 +840,33 @@
     const f = headerToolsFixture();
     const split = document.createElement('button');
     split.textContent = 'Split pane';
-    split.style.cssText = 'position:absolute;right:56px;width:32px;height:32px';
+    split.style.cssText = 'width:32px;height:32px;flex:none';
     f.toolbar.append(split);
     await start(true);
-    assert(!f.group.querySelector('[data-gp-header-tool]') && !control('toggle').hidden, 'arrow stays available when the group would overlap a pinned action');
+    assert(f.group.querySelectorAll('[data-gp-header-tool]').length === 2, 'Settings and Gemini fit in a wide toolbar');
+    f.gemini.focus();
+    workspace.style.width = '920px';
+    split.style.cssText = 'position:absolute;right:0;width:32px;height:32px';
+    await settle();
+    assert(control('toggle').hidden && rect(f.shell).height === 0, 'crowding hides the arrow without showing the full header');
+    assert(!f.group.querySelector('[data-gp-header-tool]') && getComputedStyle(f.gemini).visibility === 'hidden', 'optional actions do not revive the header');
+    assert(!control('search').hidden && document.activeElement === control('search'), 'search remains reachable and receives focus from a hidden action');
+    assert(Object.keys(saved).length === 0, 'resizing does not write a preference');
+
+    workspace.style.width = '1400px';
+    split.style.right = '56px';
+    await settle();
+    assert(!f.group.querySelector('[data-gp-header-tool]') && !control('toggle').hidden, 'arrow returns before the group can fit');
     control('toggle').click(); await settle();
     assert(getComputedStyle(f.settings).visibility === 'visible' && getComputedStyle(f.gemini).visibility === 'visible', 'arrow exposes native actions in the full header');
-    control('toggle').click(); await settle();
+    workspace.style.width = '920px';
     split.style.right = '0'; await settle();
-    assert(control('toggle').hidden && rect(f.shell).height > 0, 'full header stays accessible when the arrow cannot fit');
-    assert(saved.headerCollapsed === true && getComputedStyle(f.gemini).visibility === 'visible', 'temporary fallback keeps the saved preference');
+    assert(control('toggle').hidden && rect(f.shell).height > 0 && saved.headerCollapsed === false, 'crowding also honors explicit expansion');
+    workspace.style.width = '1400px';
     split.style.cssText = 'width:32px;height:32px;flex:none'; await settle();
-    assert(rect(f.shell).height === 0 && f.group.querySelectorAll('[data-gp-header-tool]').length === 2, 'toolbar placement and saved collapse recover');
+    assert(rect(f.shell).height > 0 && f.group.querySelectorAll('[data-gp-header-tool]').length === 2, 'toolbar tools return without collapsing the header');
+    control('toggle').click(); await settle();
+    assert(rect(f.shell).height === 0 && saved.headerCollapsed === true, 'the restored arrow can collapse the header again');
     await idleHeader(12);
   });
   await test('full Settings keeps the toolbar after the mailbox transition expires', async () => {
@@ -986,6 +1002,11 @@
         if (!active) {
           assert(rect(f.shell).height > 0 && !f.toolbar.hasAttribute('data-gp-header-toolbar'), `${width}px: native fallback releases owned layout`);
           return 'native';
+        }
+        if (f.shell.hasAttribute('data-gp-header-search-row')) {
+          assert(collapsed && rect(f.shell.querySelector('header')).height === 0, `${width}px: the search row keeps the banner collapsed`);
+          assert(rect(f.form).left >= 0 && rect(f.form).right <= document.documentElement.clientWidth, `${width}px: search fits in its own row`);
+          return 'search-row';
         }
         assert((rect(f.shell).height === 0) === collapsed, `${width}px: saved header state retained`);
         const search = control('search').hidden ? (control('close').hidden ? f.form : control('close')) : control('search');
@@ -1446,8 +1467,27 @@
     history.replaceState(null, '', '#inbox'); window.dispatchEvent(new Event('hashchange')); await settle();
     assert(!document.documentElement.hasAttribute('data-gp-search-sort-active') && glyph.parentElement.hidden && getComputedStyle(native).opacity === '1', 'leaving search restores native selector and releases its slot');
   });
-  await test('insufficient room restores a usable native layout', async () => {
-    const f=fixture(700); await start(true); assert(!f.form.hasAttribute('data-gp-toolbar-search') && rect(f.shell).height>0,'safe native fallback');
+  await test('crowding beyond compact search keeps the Gmail banner collapsed', async () => {
+    const f = headerToolsFixture();
+    await start(true);
+    const banner = f.shell.querySelector('header');
+    f.input.value = 'subject:synthetic'; f.input.focus();
+    workspace.style.width = '700px'; await settle();
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && rect(banner).height === 0, 'search moves to its own row with the Gmail banner hidden');
+    assert(!f.toolbar.hasAttribute('data-gp-header-toolbar') && !f.group.querySelector('[data-gp-header-tool]'), 'native toolbar keeps its space and hidden header tools release their placement');
+    assert(rect(f.form).bottom <= rect(f.shell).bottom && document.activeElement === f.input, 'the same focused search field fits above the toolbar');
+    f.form.requestSubmit();
+    assert(f.form.dataset.submitted === 'subject:synthetic', 'native Search submits through its original form');
+    await idleHeader(12);
+
+    workspace.style.width = '1000px'; await settle();
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && rect(f.shell).height === 0, 'widening returns search to the toolbar');
+    assert(f.form.getAttribute('data-gp-toolbar-search') === 'field' && document.activeElement === f.input, 'widening keeps the focused search open');
+    assert(Object.keys(saved).length === 0, 'responsive layout never saves a header preference');
+
+    workspace.style.width = '700px'; await settle();
+    feature.stop();
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && !f.form.hasAttribute('data-gp-toolbar-search') && rect(banner).height > 0, 'mode OFF restores native header and search');
   });
   await test('route changes close compact overlay and retain saved collapse', async () => {
     const f=fixture(1000); await start(true); control('search').click(); await settle(); control('toggle').focus(); window.dispatchEvent(new Event('hashchange')); await settle();

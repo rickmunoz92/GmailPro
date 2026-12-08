@@ -361,9 +361,22 @@
     }
   }
 
+  const usableToolbarRow = row => row.top >= 0 && row.width > 0 && row.height >= 20 && row.height <= 80;
+
+  function searchRowGeometry(ctx) {
+    if (!collapsed || !usableToolbarRow(ctx.actionRow.getBoundingClientRect())) return null;
+    const shell = ctx.shell.getBoundingClientRect();
+    const right = Math.min(shell.right, document.documentElement.clientWidth);
+    const width = Math.min(SEARCH_WIDTH, right - Math.max(shell.left, 0) - GAP * 2);
+    if (shell.top < 0 || width < 180) return null;
+    return { searchRow: true, narrow: false, width, right, sortWidth: 0,
+      toggleLeft: right - GAP - BUTTON, trailingSlots: 0, top: shell.top + 2 };
+  }
+
   function geometry(ctx, reserve = 0, trailingSlots = 1) {
     const bar = ctx.toolbar.getBoundingClientRect();
     const row = ctx.actionRow.getBoundingClientRect();
+    if (!usableToolbarRow(row)) return null;
     const action = ctx.actions.getBoundingClientRect(), pager = ctx.pager?.getBoundingClientRect();
     // Include actual hit targets (including Gmail Pro / third-party actions),
     // not just Gmail's sometimes shorter action-group box.
@@ -385,7 +398,7 @@
     // arrow has its own trailing reservation, not a second compact-search slot.
     const sortWidth = document.documentElement.hasAttribute('data-gp-search-sort-active') ? BUTTON : 0;
     const compactWidth = BUTTON + sortWidth + (sortWidth ? GAP : 0);
-    if (row.top < 0 || row.height < 20 || row.height > 80 || right - left < compactWidth) return null;
+    if (right - left < compactWidth) return null;
     // Keep the field stable as selection actions appear/disappear. If the
     // complete field cannot fit, use the existing compact search control.
     const narrow = right - left < SEARCH_WIDTH + GAP + sortWidth;
@@ -434,7 +447,7 @@
     // Keep one chrome-only geometry snapshot, including native hit targets.
     // Unrelated native style notifications cannot restart padding probes. A
     // width, control, visibility, position, or sort-slot change permits a retry.
-    const values = [location.pathname, mailboxKey(location.hash).startsWith('#search/'), document.documentElement.clientWidth,
+    const values = [location.pathname, mailboxKey(location.hash).startsWith('#search/'), document.documentElement.clientWidth, collapsed,
       document.documentElement.hasAttribute('data-gp-search-sort-active'),
       ctx.toolbar.hasAttribute(MESSAGE_OVERFLOW),
       getComputedStyle(ctx.toolbar).paddingRight,
@@ -907,6 +920,7 @@
     document.querySelectorAll('[gh="tm"]:is([data-gp-header-toolbar], [data-gp-message-actions-overflow])').forEach(restoreToolbar);
     if (!current) { restoreAI(); return; }
     const wasCollapsed = current.shell.hasAttribute('data-gp-header-collapsed');
+    current.shell.removeAttribute('data-gp-header-search-row');
     current.shell.removeAttribute('data-gp-header-collapsed');
     current.banner.removeAttribute('data-gp-header-collapsed');
     current.form.removeAttribute('data-gp-toolbar-search');
@@ -1005,9 +1019,6 @@
       restoreCompose();
       layout = toolbarGeometry(next);
     }
-    if (!layout) {
-      restore(true); rememberToolbar(next, null); watch(next); return;
-    }
     clearLayoutTransition();
     if (current && current.main !== next.main) {
       // Release only the replaced mail view's height override. Persistent
@@ -1018,29 +1029,41 @@
     if (current && current.toolbar !== next.toolbar) restoreToolbar(current.toolbar);
     if (!next.aiInbox) restoreAI();
     current = next;
-    placeCompose(current, layout);
-    layout = geometry(current, 0, layout.trailingSlots);
-    if (!layout && compose) { restoreCompose(); layout = toolbarGeometry(current); }
-    if (!layout) { restore(true); rememberToolbar(next, null); watch(next); return; }
+    if (layout) {
+      placeCompose(current, layout);
+      layout = geometry(current, 0, layout.trailingSlots);
+      if (!layout && compose) { restoreCompose(); layout = toolbarGeometry(current); }
+    }
+    if (!layout) {
+      // At crowded widths keep native search above the toolbar while the Gmail
+      // banner stays collapsed. Unknown or unusable layouts still fall back.
+      layout = searchRowGeometry(current);
+      if (!layout) { restore(true); rememberToolbar(next, null); watch(next); return; }
+      restoreSearchSort();
+      restoreToolbar(current.toolbar);
+    }
     bootstrap?.disconnect(); bootstrap = undefined; clearTimeout(bootstrapTimer);
     if (!controls) createControls();
     else if (!controls.isConnected) document.body.append(controls);
-    const effectiveCollapse = collapsed && (layout.trailingSlots > 0 || !current.headerTools.length);
-    const changed = current.shell.hasAttribute('data-gp-header-collapsed') !== effectiveCollapse;
-    current.shell.toggleAttribute('data-gp-header-collapsed', effectiveCollapse);
-    current.banner.toggleAttribute('data-gp-header-collapsed', effectiveCollapse);
+    // Trailing slots control toolbar visibility independently of the saved header state.
+    const searchRow = layout.searchRow === true;
+    const hadSearchRow = current.shell.hasAttribute('data-gp-header-search-row');
+    const changed = current.shell.hasAttribute('data-gp-header-collapsed') !== collapsed || hadSearchRow !== searchRow;
+    current.shell.toggleAttribute('data-gp-header-collapsed', collapsed);
+    current.banner.toggleAttribute('data-gp-header-collapsed', collapsed);
+    current.shell.toggleAttribute('data-gp-header-search-row', searchRow);
     if (changed) {
       // Gmail owns pane heights. Recalculate once per actual header transition,
       // never on every observer delivery or animation frame.
       window.dispatchEvent(new Event('resize'));
-      layout = geometry(current, 0, layout.trailingSlots) || layout;
+      layout = (searchRow ? searchRowGeometry(current) : geometry(current, 0, layout.trailingSlots)) || layout;
       schedule();
     }
     // Gmail updates the viewport and native pane heights on resize, but its
     // right-split main retains a CSS height with the old 64px header allowance.
     // Fit that one wrapper to Gmail's measured viewport; never set pane widths,
     // scrolling positions, message heights, or a guessed viewport constant.
-    if (effectiveCollapse && current.viewport && (current.aiInbox || current.main.querySelector(S.headerRightSplit))) {
+    if (collapsed && current.viewport && (current.aiInbox || current.main.querySelector(S.headerRightSplit))) {
       const height = current.viewport.getBoundingClientRect().bottom - current.main.getBoundingClientRect().top;
       if (height > 100) {
         current.main.style.setProperty('--gp-header-main-height', `${height}px`);
@@ -1051,6 +1074,7 @@
       current.main.style.removeProperty('--gp-header-main-height');
     }
     if (!layout.narrow) open = false;
+    else if (hadSearchRow && current.form.contains(document.activeElement)) open = true;
     const showing = !layout.narrow || open;
     const controlWidth = (layout.narrow ? BUTTON : 0) + layout.sortWidth + (layout.narrow && layout.sortWidth ? GAP : 0);
     updateSortSlot();
@@ -1067,17 +1091,17 @@
     closeButton.hidden = !layout.narrow || !open;
     const focused = document.activeElement;
     const moveToggleFocus = !layout.trailingSlots && focused === toggleButton;
-    const moveToolFocus = effectiveCollapse && layout.trailingSlots === 1 && [...placedHeaderTools.values()].includes(focused);
+    const moveToolFocus = collapsed && layout.trailingSlots < 2 && [...placedHeaderTools.values()].includes(focused);
     toggleButton.hidden = !layout.trailingSlots;
     searchButton.setAttribute('aria-expanded', String(open));
-    toggleButton.setAttribute('aria-expanded', String(!effectiveCollapse));
+    toggleButton.setAttribute('aria-expanded', String(!collapsed));
     if (current.banner.id) toggleButton.setAttribute('aria-controls', current.banner.id);
     else toggleButton.removeAttribute('aria-controls');
     if (current.form.id) searchButton.setAttribute('aria-controls', current.form.id);
     else searchButton.removeAttribute('aria-controls');
-    const label = effectiveCollapse ? 'Expand Gmail header' : 'Collapse Gmail header';
+    const label = collapsed ? 'Expand Gmail header' : 'Collapse Gmail header';
     toggleButton.title = label; toggleButton.setAttribute('aria-label', label);
-    toggleButton.dataset.collapsed = String(effectiveCollapse);
+    toggleButton.dataset.collapsed = String(collapsed);
     toggleButton.disabled = saving;
     current.form.style.setProperty('--gp-search-left', `${layout.right - controlWidth - GAP - layout.width}px`);
     current.form.style.setProperty('--gp-search-top', `${layout.top}px`);
@@ -1102,10 +1126,10 @@
     }
     updateCaption(current);
     reconcileMailboxLoading(current);
-    rememberToolbar(current, layout);
+    rememberToolbar(current, searchRow ? null : layout);
     watch(current);
-    if (moveToolFocus) toggleButton.focus({ preventScroll: true });
-    if (moveToggleFocus) (layout.narrow && !open ? searchButton : current.input).focus({ preventScroll: true });
+    if (moveToolFocus && layout.trailingSlots) toggleButton.focus({ preventScroll: true });
+    else if (moveToggleFocus || moveToolFocus) (layout.narrow && !open ? searchButton : current.input).focus({ preventScroll: true });
   }
 
   function navigate() {
