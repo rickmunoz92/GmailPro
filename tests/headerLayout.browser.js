@@ -747,6 +747,175 @@
     assert(!f.form.closest('[aria-hidden=true],[inert]'),'no inaccessible ancestor');
     control('toggle').click(); await settle(); assert(rect(f.shell).height===original,'height restored');
   });
+  await test('Gemini remains available in the expanded header', async () => {
+    const f = fixture(), header = f.shell.querySelector('header');
+    const gemini = document.createElement('button');
+    gemini.setAttribute('aria-label', 'Ask Gemini');
+    gemini.textContent = 'Gemini';
+    header.append(gemini);
+    await start();
+    const box = rect(gemini);
+    assert(box.width > 0 && gemini.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)), 'native Gemini button receives pointer input');
+    control('toggle').click(); await settle();
+    assert(getComputedStyle(gemini).visibility === 'hidden', 'Gemini follows the collapsed header');
+    control('toggle').click(); await settle();
+    assert(getComputedStyle(gemini).visibility === 'visible', 'Gemini returns when the header expands');
+  });
+  function headerToolsFixture({ withGemini = true } = {}) {
+    const f = fixture(), banner = f.shell.querySelector('header');
+    const group = document.createElement('div');
+    group.className = 'bGJ';
+    group.innerHTML = '<div class="FI"><a role="button" tabindex="0" aria-label="Settings" aria-haspopup="true" aria-expanded="false"><svg width="24" height="24"></svg></a></div>';
+    const settingsOwner = group.firstElementChild, settings = settingsOwner.firstElementChild;
+    const geminiOwner = document.createElement('div');
+    geminiOwner.className = 'Zmxtcf';
+    geminiOwner.innerHTML = '<span><button aria-label="Ask Gemini"><span aria-hidden="true">Color logo</span></button></span>';
+    const gemini = geminiOwner.querySelector('button');
+    if (withGemini) group.append(geminiOwner);
+    banner.querySelector('[aria-label="Settings"]').replaceWith(group);
+    return { ...f, group, settingsOwner, settings, geminiOwner, gemini };
+  }
+  await test('toolbar header tools use native hit targets and theme colors in both header states', async () => {
+    const f = headerToolsFixture();
+    const split = document.createElement('button');
+    split.textContent = 'Split pane';
+    split.style.cssText = 'width:32px;height:32px;flex:none';
+    f.toolbar.append(split);
+    let settingsClicks = 0, geminiClicks = 0, splitClicks = 0;
+    f.settings.addEventListener('click', () => settingsClicks++);
+    f.gemini.addEventListener('click', () => geminiClicks++);
+    split.addEventListener('click', () => splitClicks++);
+    await start(true);
+    const colors = [];
+    assert(f.shell.querySelectorAll('[aria-label="Settings"], [aria-label="Ask Gemini"]').length === 2, 'one native button per action');
+    for (const theme of ['dark', 'light']) {
+      document.documentElement.dataset.gpTheme = theme;
+      for (const collapsed of [true, false]) {
+        await settle();
+        assert((rect(f.shell).height === 0) === collapsed, 'native header follows its preference');
+        const gear = rect(f.settings), gemini = rect(f.gemini), arrow = rect(control('toggle'));
+        assert(gear.y === arrow.y && gemini.y === arrow.y, 'native buttons align with the arrow');
+        assert(gear.right + 8 === gemini.left && gemini.right + 8 === arrow.left, 'order is Settings, Gemini, arrow');
+        assert(rect(f.pager).right + 8 <= gear.left && rect(split).right + 8 <= gear.left, 'tools clear paging and split controls');
+        assert(rect(f.form).right + 8 <= rect(f.pager).left, 'toolbar search clears paging');
+        for (const node of [f.settings, f.gemini, split]) {
+          const box = rect(node);
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          assert(node.contains(hit), `${node.getAttribute('aria-label') || node.textContent} owns its hit target (hit ${hit?.tagName}.${hit?.className})`);
+          hit.click();
+        }
+        const glyph = getComputedStyle(f.gemini, '::after');
+        assert(glyph.maskImage !== 'none' && getComputedStyle(f.settings, '::after').maskImage !== 'none', 'both toolbar glyphs have a paint source');
+        const iconColor = glyph.backgroundColor;
+        assert(iconColor === getComputedStyle(control('toggle')).color, 'Gemini uses the same monochrome foreground as the arrow');
+        assert(f.settings.parentElement === f.settingsOwner && f.gemini.parentElement.parentElement === f.geminiOwner, 'native ancestry stays intact');
+        colors.push(iconColor);
+        control('toggle').click();
+      }
+    }
+    assert(new Set(colors).size === 2, 'foreground updates with the theme');
+    assert(settingsClicks === 4 && geminiClicks === 4 && splitClicks === 4, 'original handlers receive one click per gesture');
+  });
+  await test('toolbar header tools adapt to unavailable Gemini and rebuilt native controls', async () => {
+    const f = headerToolsFixture({ withGemini: false });
+    await start(true);
+    assert(f.toolbar.style.getPropertyValue('--gp-header-toolbar-reserve') === '88px', 'only Settings and arrow reserve space');
+    assert(rect(f.settings).right + 8 === rect(control('toggle')).left, 'no blank Gemini slot');
+    f.group.append(f.geminiOwner); await settle();
+    assert(rect(f.gemini).right + 8 === rect(control('toggle')).left, 'late native Gemini is adopted');
+    const clone = f.geminiOwner.cloneNode(true);
+    f.geminiOwner.replaceWith(clone);
+    const toolbar = f.toolbar.cloneNode(true);
+    f.toolbar.replaceWith(toolbar);
+    await settle();
+    assert(!f.geminiOwner.hasAttribute('data-gp-header-tool') && !f.geminiOwner.style.getPropertyValue('--gp-header-tool-left'), 'detached native tool is restored');
+    assert(getComputedStyle(clone.querySelector('button'), '::after').maskImage !== 'none', 'rebuilt native control has its icon');
+    assert(!f.toolbar.hasAttribute('data-gp-header-toolbar') && toolbar.style.getPropertyValue('--gp-header-toolbar-reserve') === '128px', 'reservation follows the replacement toolbar');
+    feature.stop();
+    assert(!f.group.querySelector('[data-gp-header-tool]'), 'mode OFF restores native controls');
+    assert(rect(f.shell).height > 0 && !toolbar.hasAttribute('data-gp-header-toolbar'), 'mode OFF releases header geometry');
+  });
+  await test('toolbar header tools yield space and preserve the saved collapse preference', async () => {
+    const f = headerToolsFixture();
+    const split = document.createElement('button');
+    split.textContent = 'Split pane';
+    split.style.cssText = 'position:absolute;right:56px;width:32px;height:32px';
+    f.toolbar.append(split);
+    await start(true);
+    assert(!f.group.querySelector('[data-gp-header-tool]') && !control('toggle').hidden, 'arrow stays available when the group would overlap a pinned action');
+    control('toggle').click(); await settle();
+    assert(getComputedStyle(f.settings).visibility === 'visible' && getComputedStyle(f.gemini).visibility === 'visible', 'arrow exposes native actions in the full header');
+    control('toggle').click(); await settle();
+    split.style.right = '0'; await settle();
+    assert(control('toggle').hidden && rect(f.shell).height > 0, 'full header stays accessible when the arrow cannot fit');
+    assert(saved.headerCollapsed === true && getComputedStyle(f.gemini).visibility === 'visible', 'temporary fallback keeps the saved preference');
+    split.style.cssText = 'width:32px;height:32px;flex:none'; await settle();
+    assert(rect(f.shell).height === 0 && f.group.querySelectorAll('[data-gp-header-tool]').length === 2, 'toolbar placement and saved collapse recover');
+    await idleHeader(12);
+  });
+  await test('full Settings keeps the toolbar after the mailbox transition expires', async () => {
+    const f = headerToolsFixture(), mail = f.toolbar.closest('main');
+    const page = document.createElement('div');
+    page.style.cssText = 'flex:1;min-width:0';
+    page.innerHTML = `<div class="aeH"><div class="f2">
+      <div class="qZ" style="height:48px;box-sizing:border-box;display:flex;align-items:center">
+        <div class="du"><h2 class="dt">Settings</h2></div>
+      </div>
+      <div class="fY" role="tablist"><button role="tab">General</button><button role="tab">Advanced</button></div>
+      </div></div><div class="AO"><div class="Tm"><main class="v9" role="main"><input aria-label="Fixture setting"></main></div></div>`;
+    const title = page.querySelector('.qZ'), tabs = page.querySelector('[role="tablist"]');
+    await start(true);
+    location.hash = '#settings/general';
+    mail.replaceWith(page);
+    await settle();
+    await new Promise(resolve => setTimeout(resolve, 3200));
+    const check = () => {
+      assert(rect(f.shell).height === 0 && title.hasAttribute('data-gp-header-toolbar'), 'Settings owns a persistent collapsed header');
+      assert(rect(f.gemini).bottom < rect(tabs).top && rect(f.gemini).right + 8 === rect(control('toggle')).left, 'Gemini and the arrow fit in the title row above the tabs');
+      assert(f.form.hasAttribute('data-gp-toolbar-search'), 'Gmail search stays accessible');
+    };
+    check();
+    location.hash = '#settings/advanced'; await settle(); check();
+    feature.stop(); await start(true); check();
+    location.hash = '#inbox'; page.replaceWith(mail); await settle();
+    assert(rect(f.shell).height === 0 && f.toolbar.hasAttribute('data-gp-header-toolbar') && !title.hasAttribute('data-gp-header-toolbar'), 'Inbox reclaims its layout and releases the Settings title');
+    assert(Object.keys(saved).length === 0, 'navigation never saves a header preference');
+  });
+  await test('docked Gemini fits beside the reading pane and clears the Workspace toggle', async () => {
+    fixture();
+    const layout = document.createElement('div');
+    layout.className = 'bkL';
+    layout.style.cssText = 'display:flex;width:900px';
+    layout.innerHTML = `<div class="bkK" style="flex:1;min-width:0"><main role="main">
+      <div gh="tl" class="Nm" style="display:flex">
+        <div class="Nu tf" style="min-width:360px;flex:1 0 0">List</div><div class="Nt" style="width:5px"></div>
+        <div class="Nu S3" style="min-width:344px;flex:3 0 0">Reading</div>
+      </div></main></div><div class="nH"><div class="aUx" style="display:flex">
+        <div class="GYfbG" style="width:260px;margin-inline:16px">
+          <div class="MxSLJe" aria-label="Gemini"><div class="aHij0b-aLs" style="height:200px;background:white">
+            <div class="zVSmpd"><div role="combobox" aria-label="Ask Gemini" style="color:var(--gm3-sys-color-on-surface)">Prompt</div></div>
+          </div></div>
+        </div><div class="bAw" style="width:16px"><div class="brC-dA-I-Jw">
+          <div class="brC-dA-I" role="button" aria-label="Show side panel">Rail</div>
+        </div></div>
+      </div></div>`;
+    workspace.replaceChildren(layout);
+    const panel = layout.querySelector('.aHij0b-aLs'), rail = layout.querySelector('.bAw');
+    const mail = layout.querySelector('.bkK'), reading = layout.querySelector('.Nu.S3');
+    const prompt = panel.querySelector('[role="combobox"]');
+    const carrier = panel.closest('.aUx').parentElement;
+    assert(rect(panel).left === rect(mail).right && rect(panel).right <= rect(rail).left, 'Gemini meets the mail pane and stays clear of the rail');
+    assert(rect(rail).width === 32 && rect(reading).right <= rect(mail).right, 'rail hit width is reserved and reading does not clip');
+    assert(getComputedStyle(panel).backgroundColor === 'rgb(35, 41, 43)' && getComputedStyle(prompt).color === 'rgb(222, 224, 226)', 'Gemini uses dark surface and text tokens');
+    assert(getComputedStyle(carrier).backgroundColor === getComputedStyle(panel).backgroundColor, 'the dock and its bottom inset share a surface');
+    document.documentElement.dataset.gpTheme = 'light';
+    assert(getComputedStyle(panel).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(panel).colorScheme === 'normal', 'light mode keeps the native light palette');
+    panel.closest('.GYfbG').classList.add('j1GQLc');
+    assert(rect(rail).width === 16 && getComputedStyle(reading).minWidth === '344px', 'closed dock releases its layout even while Gmail keeps its markup mounted');
+    panel.closest('.GYfbG').classList.remove('j1GQLc');
+    document.documentElement.classList.remove('gmail-pro-apple-mail-mode');
+    assert(rect(rail).width === 16 && getComputedStyle(reading).minWidth === '344px', 'mode OFF restores native geometry');
+  });
   await test('right split fills Gmail viewport despite a cached main height', async () => {
     const f=fixture(), main=f.toolbar.closest('main'), viewport=document.createElement('div');
     viewport.className='Tm'; viewport.style.cssText='flex:1;height:calc(100vh - 16px)';

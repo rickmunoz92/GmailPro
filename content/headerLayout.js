@@ -6,10 +6,16 @@
   const GAP = 8, BUTTON = 32, SEARCH_WIDTH = 360, TRANSITION_TIMEOUT = 3000;
   const NATIVE_SORT = 'button[data-idom-class="hsirxb"]', NATIVE_SORT_ANCHOR = '.tB5Jxf-M-X-ql-Jf';
   const MESSAGE_OVERFLOW = 'data-gp-message-actions-overflow';
+  // English desktop Gmail. Each anchor belongs to one native action.
+  const HEADER_TOOLS = [
+    ['settings', '.FI > :is(button, a[role="button"])[aria-label="Settings"]'],
+    ['gemini', '.Zmxtcf > span > button[aria-label="Ask Gemini"]']
+  ];
   let enabled = false, collapsed = false, open = false, saving = false;
   let current, lastContext, controls, searchButton, toggleButton, closeButton, status, layoutTransition, toolbarProbe;
   let compose, mailRefresh, mailboxCaption, captionList, countSnapshot, sidebar, mailboxLoading, searchSort, sortSlot;
   let aiChrome;
+  const placedHeaderTools = new Map();
   let searchMailbox;
   let observer, resizeObserver, bootstrap, bootstrapTimer, frame = 0, generation = 0;
   let observedSizes = new Set();
@@ -25,7 +31,9 @@
     const forms = [...banner.querySelectorAll(S.headerSearch)];
     const bars = [...document.querySelectorAll(S.headerToolbar)].filter(visible);
     if (!shell || shell.querySelector('[role="main"], [role="navigation"]') || forms.length !== 1) return null;
-    if (mailboxKey(location.hash) === '#aiinbox') return discoverAI(banner, shell, forms[0], bars);
+    const route = mailboxKey(location.hash);
+    if (route === '#aiinbox') return discoverAI(banner, shell, forms[0], bars);
+    if (route === '#settings' || route.startsWith('#settings/')) return discoverSettings(banner, shell, forms[0], bars);
     if (bars.length !== 1) return null;
     const form = forms[0], toolbar = bars[0];
     const input = form.querySelector(S.headerSearchInput);
@@ -47,6 +55,20 @@
     catch { return value; }
   };
   const mailboxKey = hash => decodeHash(hash.split('?')[0].replace(/\/p[1-9]\d*$/, ''));
+
+  function discoverSettings(banner, shell, form, bars) {
+    const mains = [...document.querySelectorAll(S.main)].filter(visible);
+    const main = mains[0], input = form.querySelector(S.headerSearchInput);
+    if (!input || bars.length || mains.length !== 1 || !main.matches('.v9')) return null;
+    // Gmail's Settings title and tabs are above its independent scroll pane.
+    const viewport = main.closest(S.headerViewport);
+    const header = viewport?.parentElement?.closest('.AO')?.previousElementSibling;
+    if (!header?.matches('.aeH:has(> .f2 > .fY[role="tablist"])')) return null;
+    const toolbars = [...header.querySelectorAll(':scope > .f2 > .qZ:has(> .du > h2.dt)')].filter(visible);
+    if (toolbars.length !== 1) return null;
+    const toolbar = toolbars[0], actions = toolbar.querySelector(':scope > .du');
+    return { banner, shell, form, input, toolbar, actionRow: toolbar, main, viewport, actions, pathname: location.pathname };
+  }
 
   function aiInboxRow(root) {
     const rows = [...root.querySelectorAll(':scope > .yJ > .ajl > .wT > .n3 > .CL')].filter(row => {
@@ -291,10 +313,58 @@
     ctx.captionRange = range; ctx.captionEmpty = empty;
   }
 
-  function geometry(ctx, reserve = 0, showToggle = true) {
+  function findHeaderTools(banner) {
+    const group = banner.querySelectorAll('.bGJ');
+    if (group.length !== 1) return [];
+    const tools = [];
+    for (const [name, selector] of HEADER_TOOLS) {
+      const candidates = group[0].querySelectorAll(selector);
+      if (candidates.length !== 1) continue;
+      const node = candidates[0];
+      const owner = name === 'settings' ? node.parentElement : node.parentElement.parentElement;
+      // Collapsing the banner hides via inherited visibility. Native display,
+      // hidden and inert states still rule out owners that Gmail is withholding.
+      if (owner.parentElement !== group[0] || node.closest('[hidden], [inert], [aria-hidden="true"]') ||
+          !node.getClientRects().length || owner.style.visibility === 'hidden' || node.style.visibility === 'hidden' ||
+          owner.querySelectorAll('button, [role="button"], a[href]').length !== 1) continue;
+      tools.push({ name, node, owner });
+    }
+    return tools;
+  }
+
+  function clearHeaderTool(owner) {
+    owner.removeAttribute('data-gp-header-tool');
+    owner.style.removeProperty('--gp-header-tool-left');
+    owner.style.removeProperty('--gp-header-tool-top');
+  }
+
+  function placeHeaderTools(ctx, layout) {
+    const tools = layout?.trailingSlots > 1 ? ctx.headerTools : [];
+    for (const [owner, node] of placedHeaderTools) {
+      if (tools.some(tool => tool.owner === owner && tool.node === node)) continue;
+      clearHeaderTool(owner);
+      placedHeaderTools.delete(owner);
+    }
+    // Gmail can clone a marked header wrapper during an account/view rebuild.
+    ctx?.banner.querySelectorAll('[data-gp-header-tool]').forEach(owner => {
+      if (!placedHeaderTools.has(owner)) clearHeaderTool(owner);
+    });
+    for (const [index, { name, node, owner }] of tools.entries()) {
+      if (!placedHeaderTools.has(owner)) {
+        owner.setAttribute('data-gp-header-tool', name);
+        placedHeaderTools.set(owner, node);
+      }
+      const left = `${layout.trailingLeft + index * (BUTTON + GAP)}px`;
+      const top = `${layout.top + 2}px`;
+      if (owner.style.getPropertyValue('--gp-header-tool-left') !== left) owner.style.setProperty('--gp-header-tool-left', left);
+      if (owner.style.getPropertyValue('--gp-header-tool-top') !== top) owner.style.setProperty('--gp-header-tool-top', top);
+    }
+  }
+
+  function geometry(ctx, reserve = 0, trailingSlots = 1) {
     const bar = ctx.toolbar.getBoundingClientRect();
     const row = ctx.actionRow.getBoundingClientRect();
-    const action = ctx.actions.getBoundingClientRect(), pager = ctx.pager.getBoundingClientRect();
+    const action = ctx.actions.getBoundingClientRect(), pager = ctx.pager?.getBoundingClientRect();
     // Include actual hit targets (including Gmail Pro / third-party actions),
     // not just Gmail's sometimes shorter action-group box.
     const buttons = [...ctx.actions.querySelectorAll('button, [role="button"]')].filter(visible);
@@ -302,14 +372,15 @@
     // Gmail's search-order selector is outside both actions and pagination.
     // Reserve all native controls on the right, including unsupported ones.
     const rightControls = [...ctx.actionRow.querySelectorAll('button, [role="button"]')]
-      .filter(node => visible(node) && !ctx.actions.contains(node) && !ctx.pager.contains(node) &&
+      .filter(node => visible(node) && !ctx.actions.contains(node) && !ctx.pager?.contains(node) &&
         node !== searchSort?.node && !(document.documentElement.hasAttribute('data-gp-search-sort-active') && node.matches(NATIVE_SORT)))
       .map(node => node.getBoundingClientRect()).filter(box => box.left >= action.right);
     const toggleLeft = Math.min(bar.right, document.documentElement.clientWidth) - GAP - BUTTON;
-    if (showToggle &&
-        Math.max(pager.right, ...rightControls.map(box => box.right)) > toggleLeft - GAP + .5) return null;
-    const right = Math.min(showToggle ? toggleLeft - GAP : Math.min(bar.right, document.documentElement.clientWidth) - GAP,
-      pager.left - GAP, ...rightControls.map(box => box.left - GAP));
+    const trailingLeft = toggleLeft - Math.max(0, trailingSlots - 1) * (BUTTON + GAP);
+    if (trailingSlots &&
+        Math.max(pager?.right ?? -Infinity, ...rightControls.map(box => box.right)) > trailingLeft - GAP + .5) return null;
+    const right = Math.min(trailingSlots ? trailingLeft - GAP : Math.min(bar.right, document.documentElement.clientWidth) - GAP,
+      (pager?.left ?? Infinity) - GAP, ...rightControls.map(box => box.left - GAP));
     // Search and Close share one slot; only one is visible at a time. The
     // arrow has its own trailing reservation, not a second compact-search slot.
     const sortWidth = document.documentElement.hasAttribute('data-gp-search-sort-active') ? BUTTON : 0;
@@ -320,36 +391,37 @@
     const narrow = right - left < SEARCH_WIDTH + GAP + sortWidth;
     const width = narrow ? Math.min(SEARCH_WIDTH, right - bar.left - BUTTON - GAP * 2 - sortWidth - (sortWidth ? GAP : 0)) : SEARCH_WIDTH;
     if (width < 180) return null;
-    return { narrow, width, right, sortWidth, toggleLeft, showToggle, top: row.top + (row.height - 36) / 2 };
+    return { narrow, width, right, sortWidth, toggleLeft, trailingLeft, trailingSlots, top: row.top + (row.height - 36) / 2 };
   }
 
-  function placeToolbar(ctx, showToggle) {
+  function placeToolbar(ctx, trailingSlots) {
     const toolbar = ctx.toolbar;
     if (!toolbar.hasAttribute('data-gp-header-toolbar')) {
       const padding = getComputedStyle(toolbar).paddingRight;
       toolbar.style.setProperty('--gp-header-toolbar-padding-right', padding);
       toolbar.setAttribute('data-gp-header-toolbar', '');
     }
-    const reserve = showToggle ? '48px' : '0px';
+    const reserve = trailingSlots ? `${GAP + trailingSlots * (BUTTON + GAP)}px` : '0px';
     if (toolbar.style.getPropertyValue('--gp-header-toolbar-reserve') !== reserve)
       toolbar.style.setProperty('--gp-header-toolbar-reserve', reserve);
   }
 
   function toolbarGeometry(ctx) {
     if (sameToolbar(ctx)) {
-      return toolbarProbe.showToggle === null ? null : geometry(ctx, 0, toolbarProbe.showToggle);
+      return toolbarProbe.trailingSlots === null ? null : geometry(ctx, 0, toolbarProbe.trailingSlots);
     }
     // Probe the complete message-action footprint, even when it was hidden.
     // Hidden shortcuts must never admit themselves using their zero width.
-    // Release the arrow first, then duplicate message shortcuts, before any
+    // Release optional header actions, the arrow, then duplicate message shortcuts before
     // Compose/sidebar restoration. All candidates finish synchronously before
     // paint, with our observer disconnected and without a synthetic resize.
     const hasMessages = !!ctx.actions.querySelector('.gmail-pro-message-actions');
+    const slotOptions = ctx.headerTools.length ? [ctx.headerTools.length + 1, 1, 0] : [1, 0];
     for (const overflow of hasMessages ? [false, true] : [false]) {
       ctx.toolbar.toggleAttribute(MESSAGE_OVERFLOW, overflow);
-      for (const showToggle of [true, false]) {
-        placeToolbar(ctx, showToggle);
-        const layout = geometry(ctx, 0, showToggle);
+      for (const trailingSlots of slotOptions) {
+        placeToolbar(ctx, trailingSlots);
+        const layout = geometry(ctx, 0, trailingSlots);
         if (layout) return layout;
       }
     }
@@ -358,7 +430,7 @@
 
   function toolbarSnapshot(ctx) {
     const nodes = [ctx.toolbar, ctx.actionRow, ctx.actions, ctx.pager,
-      ...ctx.actionRow.querySelectorAll('.gmail-pro-message-actions, button, [role="button"]')];
+      ...ctx.actionRow.querySelectorAll('.gmail-pro-message-actions, button, [role="button"]')].filter(Boolean);
     // Keep one chrome-only geometry snapshot, including native hit targets.
     // Unrelated native style notifications cannot restart padding probes. A
     // width, control, visibility, position, or sort-slot change permits a retry.
@@ -371,18 +443,20 @@
         return [box.left, box.right, box.top, box.height, getComputedStyle(node).visibility,
           node.hidden, node.hasAttribute('disabled'), node.getAttribute('aria-disabled'), searchSortLabel(node)];
       })].join('|');
-    return { nodes, values };
+    return { nodes, values, headerTools: ctx.headerTools.map(tool => tool.node) };
   }
 
   function rememberToolbar(ctx, layout) {
-    toolbarProbe = { ...toolbarSnapshot(ctx), showToggle: layout ? layout.showToggle : null };
+    toolbarProbe = { ...toolbarSnapshot(ctx), trailingSlots: layout?.trailingSlots ?? null };
   }
 
   function sameToolbar(ctx) {
     if (!toolbarProbe) return false;
     const snapshot = toolbarSnapshot(ctx);
     return snapshot.nodes.length === toolbarProbe.nodes.length &&
-      snapshot.nodes.every((node, i) => node === toolbarProbe.nodes[i]) && snapshot.values === toolbarProbe.values;
+      snapshot.nodes.every((node, i) => node === toolbarProbe.nodes[i]) && snapshot.values === toolbarProbe.values &&
+      snapshot.headerTools.length === toolbarProbe.headerTools.length &&
+      snapshot.headerTools.every((node, i) => node === toolbarProbe.headerTools[i]);
   }
 
   function restoreToolbar(toolbar) {
@@ -710,7 +784,7 @@
     const gap = select ? Math.max(0, parseFloat(getComputedStyle(select.parentElement).columnGap) || 0) : 0;
     const reserve = compose ? 0 : BUTTON + gap + GAP;
     const safe = shell && [...shell.children].filter(node => node !== compose?.brand).length === 1 && source.parentElement.children.length === 1 &&
-      geometry(ctx, reserve, layout.showToggle);
+      geometry(ctx, reserve, layout.trailingSlots);
     if (compose && (!safe || !select || compose.source !== source || !compose.brand.isConnected)) restoreCompose();
     if (compose && (compose.select !== select || !compose.button.isConnected)) {
       // Toolbar rebuilds replace selection controls, not the sidebar owner.
@@ -760,6 +834,7 @@
 
   function keydown(event) {
     if (event.key !== 'Escape' || !open || !current || !controls || controls.dataset.narrow !== 'true') return;
+    if (!current.form.contains(event.target) && !closeButton.contains(event.target)) return;
     // Gmail may hide its menu before Escape bubbles to this handler.
     // Keep that same Escape from also dismissing the compact search field.
     if (event.defaultPrevented || event.target.closest('[role="menu"]') || nativePopupOpen()) return;
@@ -827,6 +902,7 @@
     removeCaption();
     if (!keepSidebar) restoreSidebar();
     restoreCompose();
+    placeHeaderTools(current);
     // Gmail may clone a marked toolbar before discovery can adopt it.
     document.querySelectorAll('[gh="tm"]:is([data-gp-header-toolbar], [data-gp-message-actions-overflow])').forEach(restoreToolbar);
     if (!current) { restoreAI(); return; }
@@ -865,6 +941,10 @@
       attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
     ancestorSpine = spine;
     watchMailboxLoading(ctx);
+    for (const group of ctx?.banner.querySelectorAll('.bGJ') || []) observer.observe(group, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'inert', 'aria-hidden', 'aria-label']
+    });
     if (ctx) observer.observe(ctx.toolbar, { childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
     if (ctx?.captionEmpty) observer.observe(ctx.captionEmpty, { childList: true, characterData: true, subtree: true });
@@ -903,7 +983,8 @@
       if (sameAccount) placeSidebar();
       watch(previous); return;
     }
-    if (current && (current.form !== next.form || current.shell !== next.shell || current.pathname !== next.pathname)) {
+    if (current && (current.form !== next.form || current.banner !== next.banner ||
+        current.shell !== next.shell || current.pathname !== next.pathname)) {
       restoreRefresh(); restore(); open = false;
     }
     placeRefresh(next);
@@ -911,7 +992,8 @@
     // A failed layout is remembered after native restoration. In particular,
     // don't reapply search-sort/padding overrides just because Gmail reacted
     // to that cleanup; wait for a meaningful native geometry/control change.
-    if (toolbarProbe?.showToggle === null && sameToolbar(next)) { watch(next); return; }
+    next.headerTools = findHeaderTools(next.banner);
+    if (toolbarProbe?.trailingSlots === null && sameToolbar(next)) { watch(next); return; }
     // Validate the final padding before Compose/sidebar changes. A zero-sized
     // replacement must not tear down otherwise stable presentation owners.
     placeSearchSort(next);
@@ -937,27 +1019,28 @@
     if (!next.aiInbox) restoreAI();
     current = next;
     placeCompose(current, layout);
-    layout = geometry(current, 0, layout.showToggle);
+    layout = geometry(current, 0, layout.trailingSlots);
     if (!layout && compose) { restoreCompose(); layout = toolbarGeometry(current); }
     if (!layout) { restore(true); rememberToolbar(next, null); watch(next); return; }
     bootstrap?.disconnect(); bootstrap = undefined; clearTimeout(bootstrapTimer);
     if (!controls) createControls();
     else if (!controls.isConnected) document.body.append(controls);
-    const changed = current.shell.hasAttribute('data-gp-header-collapsed') !== collapsed;
-    current.shell.toggleAttribute('data-gp-header-collapsed', collapsed);
-    current.banner.toggleAttribute('data-gp-header-collapsed', collapsed);
+    const effectiveCollapse = collapsed && (layout.trailingSlots > 0 || !current.headerTools.length);
+    const changed = current.shell.hasAttribute('data-gp-header-collapsed') !== effectiveCollapse;
+    current.shell.toggleAttribute('data-gp-header-collapsed', effectiveCollapse);
+    current.banner.toggleAttribute('data-gp-header-collapsed', effectiveCollapse);
     if (changed) {
       // Gmail owns pane heights. Recalculate once per actual header transition,
       // never on every observer delivery or animation frame.
       window.dispatchEvent(new Event('resize'));
-      layout = geometry(current, 0, layout.showToggle) || layout;
+      layout = geometry(current, 0, layout.trailingSlots) || layout;
       schedule();
     }
     // Gmail updates the viewport and native pane heights on resize, but its
     // right-split main retains a CSS height with the old 64px header allowance.
     // Fit that one wrapper to Gmail's measured viewport; never set pane widths,
     // scrolling positions, message heights, or a guessed viewport constant.
-    if (collapsed && current.viewport && (current.aiInbox || current.main.querySelector(S.headerRightSplit))) {
+    if (effectiveCollapse && current.viewport && (current.aiInbox || current.main.querySelector(S.headerRightSplit))) {
       const height = current.viewport.getBoundingClientRect().bottom - current.main.getBoundingClientRect().top;
       if (height > 100) {
         current.main.style.setProperty('--gp-header-main-height', `${height}px`);
@@ -982,17 +1065,19 @@
     controls.style.setProperty('--gp-header-toggle-top', `${layout.top + 2}px`);
     searchButton.hidden = !layout.narrow || open;
     closeButton.hidden = !layout.narrow || !open;
-    const moveToggleFocus = !layout.showToggle && document.activeElement === toggleButton;
-    toggleButton.hidden = !layout.showToggle;
+    const focused = document.activeElement;
+    const moveToggleFocus = !layout.trailingSlots && focused === toggleButton;
+    const moveToolFocus = effectiveCollapse && layout.trailingSlots === 1 && [...placedHeaderTools.values()].includes(focused);
+    toggleButton.hidden = !layout.trailingSlots;
     searchButton.setAttribute('aria-expanded', String(open));
-    toggleButton.setAttribute('aria-expanded', String(!collapsed));
+    toggleButton.setAttribute('aria-expanded', String(!effectiveCollapse));
     if (current.banner.id) toggleButton.setAttribute('aria-controls', current.banner.id);
     else toggleButton.removeAttribute('aria-controls');
     if (current.form.id) searchButton.setAttribute('aria-controls', current.form.id);
     else searchButton.removeAttribute('aria-controls');
-    const label = collapsed ? 'Expand Gmail header' : 'Collapse Gmail header';
+    const label = effectiveCollapse ? 'Expand Gmail header' : 'Collapse Gmail header';
     toggleButton.title = label; toggleButton.setAttribute('aria-label', label);
-    toggleButton.dataset.collapsed = String(collapsed);
+    toggleButton.dataset.collapsed = String(effectiveCollapse);
     toggleButton.disabled = saving;
     current.form.style.setProperty('--gp-search-left', `${layout.right - controlWidth - GAP - layout.width}px`);
     current.form.style.setProperty('--gp-search-top', `${layout.top}px`);
@@ -1000,6 +1085,7 @@
     const searchMode = showing ? 'field' : 'icon';
     if (current.form.getAttribute('data-gp-toolbar-search') !== searchMode)
       current.form.setAttribute('data-gp-toolbar-search', searchMode);
+    placeHeaderTools(current, layout);
     // Gmail anchors the advanced panel vertically to the form but keeps its
     // original horizontal header offset. Position that native outer shell only;
     // preserve all filter fields, native width, menus, styling and handlers.
@@ -1018,6 +1104,7 @@
     reconcileMailboxLoading(current);
     rememberToolbar(current, layout);
     watch(current);
+    if (moveToolFocus) toggleButton.focus({ preventScroll: true });
     if (moveToggleFocus) (layout.narrow && !open ? searchButton : current.input).focus({ preventScroll: true });
   }
 

@@ -31,7 +31,7 @@
   /* Header geometry stays native unless headerLayout validates and marks the
      shell. That controller asks Gmail to recalculate after each transition. */
   [role="banner"] a[aria-label="Gmail"] { opacity: .65; }
-  [role="banner"] :is([aria-label="Ask Gemini"], [aria-label="Google apps"]) { display: none !important; }
+  [role="banner"] [aria-label="Google apps"] { display: none !important; }
   /* Keep Workspace apps and Chat/Meet reachable: quiet the rail, don't remove
      security extensions, account controls, or navigation to other products. */
   [role="complementary"][aria-label="Side panel"] { background: var(--gp-bg-secondary) !important; }
@@ -803,6 +803,57 @@ html.gmail-pro-apple-mail-mode [role="navigation"].WR[data-gp-app-rail][data-gp-
   .brC-dA-I .aT5-aOt-I-JX-atM { display: none !important; }
   .brC-dA-I svg { fill: currentColor !important; filter: none !important; }
 }
+/* Gmail keeps a closed dock in the flex row with .j1GQLc and display:none. */
+@scope (html.gmail-pro-apple-mail-mode .bkL:has(> .nH > .aUx > .GYfbG:not(.j1GQLc, [hidden], [aria-hidden="true"]) > .MxSLJe[aria-label="Gemini"] > .aHij0b-aLs)) {
+  :scope > .nH:has(> .aUx > .GYfbG > .MxSLJe[aria-label="Gemini"]) {
+    background: var(--gp-bg-primary);
+  }
+  :scope > .nH > .aUx > .GYfbG {
+    margin-inline: 0 !important;
+    background: var(--gp-bg-primary);
+  }
+  :scope > .nH > .aUx > .bAw:has(.brC-dA-I[aria-label="Show side panel"]) {
+    min-inline-size: 32px !important;
+    max-inline-size: 32px !important;
+  }
+  /* Native minimums can exceed the space Gmail gives the two mail panes. */
+  :scope > .bkK [role="main"] [gh="tl"].Nm > .Nu.tf { min-inline-size: min(360px, 45%) !important; }
+  :scope > .bkK [role="main"] [gh="tl"].Nm > .Nu.S3 { min-inline-size: min(344px, 52%) !important; }
+  .GYfbG > .MxSLJe[aria-label="Gemini"] > .aHij0b-aLs {
+    border-radius: 0 !important;
+    border-color: transparent !important;
+    border-inline-start-color: var(--gp-pane-divider) !important;
+    background: var(--gp-bg-primary) !important;
+    color: var(--gp-text-primary);
+  }
+}
+/* Feed the Gemini component palette only. Gmail still owns its panel UI. */
+html.gmail-pro-apple-mail-mode[data-gp-theme="dark"] .GYfbG > .MxSLJe[aria-label="Gemini"] > .aHij0b-aLs {
+  color-scheme: dark;
+  --gm3-sys-color-background: var(--gp-bg-primary) !important;
+  --gm3-sys-color-surface: var(--gp-bg-primary) !important;
+  --gm3-sys-color-surface-bright: var(--gp-bg-tertiary) !important;
+  --gm3-sys-color-surface-dim: var(--gp-sidebar-bg) !important;
+  --gm3-sys-color-surface-container-lowest: var(--gp-sidebar-bg) !important;
+  --gm3-sys-color-surface-container-low: var(--gp-bg-secondary) !important;
+  --gm3-sys-color-surface-container: var(--gp-bg-tertiary) !important;
+  --gm3-sys-color-surface-container-high: var(--gp-hover) !important;
+  --gm3-sys-color-surface-container-highest: var(--gp-selection-sidebar-bg) !important;
+  --gm3-sys-color-surface-variant: var(--gp-bg-tertiary) !important;
+  --gm3-sys-color-on-background: var(--gp-text-primary) !important;
+  --gm3-sys-color-on-surface: var(--gp-text-primary) !important;
+  --gm3-sys-color-on-surface-variant: var(--gp-text-secondary) !important;
+  --gm3-sys-color-outline: var(--gp-reading-meta-text) !important;
+  --gm3-sys-color-outline-variant: var(--gp-border) !important;
+  --gm3-sys-color-primary: var(--gp-label-accent) !important;
+  --gm3-sys-color-on-primary: var(--gp-bg-primary) !important;
+  --ae-sidekick-outline-color: var(--gp-border) !important;
+  --ae-sidekick-panel-outline-color: var(--gp-pane-divider) !important;
+  & .zVSmpd:has([role="combobox"][aria-label="Ask Gemini"]) {
+    background: var(--gp-bg-tertiary) !important;
+    --ae-generativeai-promptbox-outline-color: var(--gp-border) !important;
+  }
+}
 .gmail-pro-layout-status {
   position: fixed; left: 40px; bottom: 12px; z-index: 120; max-width: 340px;
   padding: 10px 14px; border: 1px solid var(--gp-border); border-radius: 6px;
@@ -1096,8 +1147,61 @@ html.gmail-pro-apple-mail-mode .gmail-pro-header-controls {
   height: 32px; color: var(--gp-text-secondary);
   background: var(--gp-bg-secondary); border-radius: 5px;
 }
-html.gmail-pro-apple-mail-mode [gh="tm"][data-gp-header-toolbar] {
+html.gmail-pro-apple-mail-mode :is([gh="tm"], .gmail-pro-ai-toolbar, .aeH > .f2 > .qZ)[data-gp-header-toolbar] {
   padding-right: max(var(--gp-header-toolbar-padding-right), var(--gp-header-toolbar-reserve, 48px)) !important;
+}
+html.gmail-pro-apple-mail-mode .aeH > .f2 > .qZ[data-gp-header-toolbar] {
+  background: var(--gp-bg-secondary) !important;
+  color: var(--gp-text-primary) !important;
+  box-shadow: inset 0 -1px var(--gp-border);
+}
+/* Move each native anchor with its button and tooltip wiring intact. */
+html.gmail-pro-apple-mail-mode header[role="banner"] [data-gp-header-tool] {
+  position: fixed !important; inset: auto !important; z-index: 102;
+  left: var(--gp-header-tool-left) !important; top: var(--gp-header-tool-top) !important;
+  width: 32px !important; height: 32px !important; min-width: 0 !important;
+  padding: 0 !important; margin: 0 !important;
+}
+html.gmail-pro-apple-mail-mode header[role="banner"] :is(
+  [data-gp-header-tool="settings"] > [aria-label="Settings"],
+  [data-gp-header-tool="gemini"] > span > button[aria-label="Ask Gemini"]
+) {
+  position: relative !important; inset: auto !important;
+  display: grid !important; place-items: center;
+  visibility: visible;
+  box-sizing: border-box;
+  width: 32px !important; min-width: 32px !important; height: 32px !important; min-height: 32px !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 5px !important;
+  background: var(--gp-bg-secondary) !important; color: var(--gp-text-secondary) !important;
+  cursor: pointer;
+  &:hover, &:active, &[aria-expanded="true"], &[aria-pressed="true"] { background: var(--gp-hover) !important; }
+  &:focus-visible { outline: 2px solid var(--gp-accent-ui) !important; outline-offset: 1px; }
+  &:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: default; }
+  /* Gmail can replace the original icon's DOM while the button is in use. */
+  &::after {
+    content: ""; position: absolute; inset: 0; margin: auto;
+    width: 20px; height: 20px; background-color: currentColor;
+    mask: var(--gp-header-tool-icon) center / contain no-repeat;
+    pointer-events: none;
+  }
+}
+html.gmail-pro-apple-mail-mode header[role="banner"] [data-gp-header-tool="gemini"] > span {
+  display: block;
+}
+html.gmail-pro-apple-mail-mode header[role="banner"] [data-gp-header-tool="settings"] {
+  --gp-header-tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' d='M10 3h4l.6 2.5 1.4.8 2.5-.7 2 3.4-1.9 1.8v1.6l1.9 1.8-2 3.4-2.5-.7-1.4.8L14 21h-4l-.6-2.5-1.4-.8-2.5.7-2-3.4 1.9-1.8v-1.6L3.5 9l2-3.4 2.5.7 1.4-.8L10 3Z'/%3E%3Ccircle cx='12' cy='12' r='3.1' fill='none' stroke='black' stroke-width='1.7'/%3E%3C/svg%3E");
+}
+html.gmail-pro-apple-mail-mode header[role="banner"] [data-gp-header-tool="gemini"] {
+  --gp-header-tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c1.3 6 5 9.7 11 11-6 1.3-9.7 5-11 11C10.7 17 7 13.3 1 12 7 10.7 10.7 7 12 1Z'/%3E%3C/svg%3E");
+}
+html.gmail-pro-apple-mail-mode header[role="banner"] :is(
+  [data-gp-header-tool="settings"] > [aria-label="Settings"] > svg,
+  [data-gp-header-tool="gemini"] > span > button[aria-label="Ask Gemini"] > [aria-hidden="true"]
+) { display: none !important; }
+@media (forced-colors: active) {
+  html.gmail-pro-apple-mail-mode header[role="banner"] [data-gp-header-tool] [aria-label]::after {
+    forced-color-adjust: none; background-color: ButtonText;
+  }
 }
 .gmail-pro-header-controls [data-gp-header-action="toggle"] {
   position: fixed;

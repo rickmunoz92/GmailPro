@@ -37,6 +37,9 @@ Label cleanup reminders are disabled in this release. No Google connection contr
 KEEP REPLIES AND ACTIONS IN REACH
 Open Reply, Reply All and Forward in Gmail’s floating composer. Keep supported message actions in the reading toolbar. Add individually configurable macOS shortcuts for common actions, and keep Gmail’s Undo Send notice visible with the header collapsed.
 
+QUICK SETTINGS, GEMINI AND THREAD PDFS
+In Apple Mail Mode, Quick Settings and Ask Gemini sit beside the header arrow where Gmail provides them. Full Settings respects your collapsed header preference, and Gemini fits beside the reading pane with a dark theme. On macOS, press Command-Shift-P to save an open conversation as a PDF.
+
 KEEP GOING THROUGH YOUR INBOX
 With Apple Mail Mode and the reading pane on the right, keep scrolling at the list edge to change Gmail pages automatically. See useful dates and times directly in the list, clearer To/CC/BCC lines, and click a sender or recipient name to copy an available email address.
 

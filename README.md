@@ -325,10 +325,13 @@ roles and structure are used where available; Gmail's undocumented presentation
 classes remain necessary for unread/selection and some chrome. Unknown row layouts
 retain native presentation. All menus/dialog interiors and Workspace/Chat/Meet
 controls stay native; the Workspace rail remains reachable, including installed
-security add-ons. Standalone Gemini and Google app-launcher buttons are hidden;
-Gmail's search (including an Ask Gmail-branded field), advanced search, account and
-settings controls remain available. Other theme extensions can recolor the result;
-turn them off for Gmail when evaluating Gmail Pro's own theme and palette.
+security add-ons. Gmail's Quick Settings and Ask Gemini buttons sit beside the
+toolbar's header arrow when they fit. Gemini appears on accounts that have it.
+On crowded toolbars these buttons return to the full Gmail header. Gmail's
+search (including an Ask Gmail-branded field), advanced search, and account
+controls remain available. The Google app launcher is hidden in Apple Mail Mode.
+Other theme extensions can recolor the result. Turn them off for Gmail when
+evaluating Gmail Pro's own theme and palette.
 
 See [Apple Mail Mode QA and handoff](tests/appleMail-QA.md) for verification, remaining
 manual checks, performance boundaries and the implementation file map. The visual
