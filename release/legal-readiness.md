@@ -7,9 +7,9 @@ it is not a legal opinion or a promise that claims cannot be brought.
 ## Next release review
 
 The one-click **Agree and enable Gmail Pro** button states the adult or guardian
-confirmation and affirmative agreement alongside the disclosure. Before
-distributing this flow, align the hosted Terms wording with that button. Keep
-existing versioned policy snapshots available.
+confirmation and affirmative agreement alongside the disclosure. Terms version
+`2026-12-08.1` documents the flow and keeps earlier snapshots available. Extension
+builds that adopt this version require fresh affirmative agreement.
 
 ## Decisions and changes
 
