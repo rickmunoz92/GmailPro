@@ -458,10 +458,13 @@ in the extension popup. Use **Save preferences** to apply changes.
   conversation and preserve the existing floating-composer preferences. They do nothing
   while editing, in menus/dialogs, with selected conversation checkboxes, or without
   an available native action. Gmail owns recipients, quoted content, and draft creation.
-- **⌘⇧P — Save thread as PDF** downloads the open conversation to Chrome’s download
-  location. Gmail Pro builds the PDF locally from Gmail’s printable text, including
+- **⌘⇧P — Save thread as PDF** downloads the open conversation directly to
+  **Downloads** by default, using Chrome’s configured download location. Gmail Pro
+  builds the PDF locally from Gmail’s printable text, including
   collapsed replies, senders, dates, and attachment names when Gmail shows them.
   Chrome’s **Ask where to save each file** setting controls whether a save dialog appears.
+  You can drag the PDF directly from Chrome’s Downloads tray into a site or app
+  that accepts attachments.
 
 ⌘R keeps Chrome’s normal refresh behavior. Reply All replaces Chrome’s ⇧⌘R hard reload
 shortcut inside Gmail while enabled, including while editing. Disable the Reply All
