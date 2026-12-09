@@ -22,6 +22,12 @@
     border-radius: 0 !important;
     box-shadow: none !important;
   }
+  /* Gmail's full-height wrapper shows through below a short thread. */
+  [role="main"] > .Nr.Nm[gh="tl"] > .Nu.S3 .nH.ao8 > .nH.ao9:has(
+    > .iY h2[data-thread-perm-id][data-legacy-thread-id]:not(.ii *, .a3s *, [contenteditable] *, form *)
+  ) {
+    background-color: var(--gp-bg-primary) !important;
+  }
   [role="banner"], [gh="tm"] {
     background: var(--gp-bg-secondary) !important;
     color: var(--gp-text-primary) !important;
@@ -710,6 +716,52 @@ html.gmail-pro-apple-mail-mode .vY > .vX:has(.vZ.L4XNt > .v1) {
   }
   .Bk, .G3 { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   [role="listitem"][aria-expanded="true"] > .Bk { margin-block: 0 8px !important; }
+  /* Keep Gmail's footer layout and give its labeled actions a readable surface. */
+  :is(.btDi4d, .gA):has(.amn .ams:is(.bkI, .bkH, .bkG)[role="link"]):not(
+    :has([contenteditable], input[name="composeid"])
+  ) {
+    background: var(--gp-bg-primary) !important;
+
+    & :is(.amr, .nr, .amn):has(.ams:is(.bkI, .bkH, .bkG)[role="link"]) {
+      background: transparent !important;
+    }
+    & .amn .ams:is(.bkI, .bkH, .bkG)[role="link"] {
+      background-color: var(--gp-bg-tertiary) !important;
+      color: var(--gp-text-primary) !important;
+      border-color: transparent !important;
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-text-primary) 55%, var(--gp-bg-primary)) !important;
+      font-weight: 600 !important;
+
+      &.bkI { --gp-footer-arrow: url("https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/reply_all_baseline_nv700_20dp.png"); }
+      &.bkH { --gp-footer-arrow: url("https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/reply_baseline_nv700_20dp.png"); }
+      &.bkG { --gp-footer-arrow: url("https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/forward_baseline_nv700_20dp.png"); }
+      /* Tint Gmail's bitmap glyph without changing the native icon slot. */
+      &::before {
+        background: currentColor !important;
+        mask: var(--gp-footer-arrow) center / 20px auto no-repeat;
+      }
+      @media (forced-colors: active) {
+        &::before {
+          forced-color-adjust: none;
+          background-color: ButtonText !important;
+        }
+      }
+      &:is(:hover, :focus-visible):not([aria-disabled="true"], [disabled]) {
+        background-color: var(--gp-hover) !important;
+      }
+      &:active:not([aria-disabled="true"], [disabled]) {
+        background-color: var(--gp-selection-sidebar-bg) !important;
+      }
+      &:focus-visible {
+        outline: 2px solid var(--gp-accent-ui) !important;
+        outline-offset: 1px;
+      }
+    }
+    & .amn :is(button, [role="button"])[aria-label="Add reaction"]:not(:disabled, [aria-disabled="true"]) {
+      color: var(--gp-text-primary) !important;
+    }
+  }
   /* Suggested one-click replies are optional chrome, never message content. */
   [role="toolbar"][aria-label="Suggested replies"] { display: none !important; }
 }

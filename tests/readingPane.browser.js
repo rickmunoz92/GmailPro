@@ -590,6 +590,48 @@
     const f=fixture(); f.toolbar.style.width='90px'; start(); await settle();
     assert(css(f.footer.closest('.btDi4d')).display!=='none','no inaccessible replacement');
   });
+  await test('native bottom actions follow the pane theme and keep their handlers', async () => {
+    const f = fixture();
+    f.toolbar.style.width = '90px';
+    const shell = f.footer.closest('.btDi4d');
+    const rowLayers = [shell, ...shell.querySelectorAll('.amr, .nr, .amn')];
+    const actions = [...f.footer.querySelectorAll('.ams')];
+    const reaction = f.footer.querySelector('button[aria-label="Add reaction"]');
+    reaction.style.color = '#444746';
+    reaction.innerHTML = '<svg style="fill:currentColor"><circle cx="10" cy="10" r="8"/></svg>';
+    const face = reaction.querySelector('circle');
+    const arrows = actions.map(node => getComputedStyle(node, '::before'));
+    for (const node of [...rowLayers, ...actions]) node.style.backgroundColor = 'white';
+    start();
+    await settle();
+
+    assert(shell.checkVisibility(), 'bottom controls are still visible on a narrow toolbar');
+    assert(css(shell).backgroundColor === css(f.shell).backgroundColor, 'footer matches the dark reading pane');
+    assert(rowLayers.slice(1).every(node => css(node).backgroundColor === 'rgba(0, 0, 0, 0)'), 'no white row around the buttons');
+    assert(actions.every(node => css(node).backgroundColor === 'rgb(48, 50, 54)' &&
+      css(node).color === 'rgb(222, 224, 226)' && css(node).boxShadow !== 'none'), 'labeled actions have a dark fill and visible outlines');
+    assert(arrows.every(arrow => arrow.maskImage !== 'none') && new Set(arrows.map(arrow => arrow.maskImage)).size === 3, 'each action keeps its own arrow');
+    assert(arrows.every((arrow, i) => arrow.backgroundColor === css(actions[i]).color) &&
+      css(face).fill === css(actions[0]).color, 'all icons match the dark-theme label color');
+    [...actions, reaction].forEach(node => node.click());
+    assert(clicks.map(({ key }) => key).join(',') === 'replyAll,reply,forward,reaction', 'original Gmail handlers still run once');
+
+    app.appearance.update({...settings, appearanceTheme:"light"});
+    assert(css(actions[0]).backgroundColor === 'rgb(234, 234, 236)', 'buttons follow the light theme');
+    assert(arrows.every((arrow, i) => arrow.backgroundColor === css(actions[i]).color) &&
+      css(face).fill === css(actions[0]).color, 'all icons match the light-theme label color');
+    app.appearance.update(settings);
+    shell.classList.replace('btDi4d', 'gA');
+    assert(css(shell).backgroundColor === css(f.shell).backgroundColor, 'alternate native footer uses the same theme');
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    shell.append(editor);
+    assert(css(shell).backgroundColor === 'rgb(255, 255, 255)', 'a footer with an editor uses its native styling');
+    editor.remove();
+    app.appearance.stop();
+    assert(actions.every(node => css(node).backgroundColor === 'rgb(255, 255, 255)'), 'mode OFF restores native button paint');
+    assert(arrows.every(arrow => arrow.maskImage === 'none') && css(face).fill === 'rgb(68, 71, 70)', 'mode OFF restores native icon paint');
+  });
   await test('message body mutations do not trigger chrome rescans', async () => {
     const f=fixture(); start(); await settle(); const group=workspace.querySelector('.gmail-pro-message-actions');
     let changes=0; const observer=new MutationObserver(records=>changes+=records.length);

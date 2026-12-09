@@ -857,6 +857,40 @@
     }
     enable(); assert(inners.every(([node,size,color]) => css(node).fontSize===size && css(node).color===color), 'nested navigation is excluded');
   });
+  await test('short threads use the reading pane theme below the light message canvas', () => {
+    workspace.innerHTML = `
+      <div class="Nr Nm" gh="tl">
+        <div class="Nu tf"></div><div class="Nt"></div>
+        <div class="Nu S3" style="height:400px; overflow-y:auto">
+          <div class="aia"><div><div class="nH ao8">
+            <div class="nH ao9" style="background-color:white; min-height:400px">
+              <div class="nH a98 iY">
+                <h2 data-thread-perm-id="synthetic" data-legacy-thread-id="legacy">Short thread</h2>
+                <div class="ii"><div class="a3s"><p style="color:#123456">Short message</p></div></div>
+              </div>
+            </div>
+          </div></div></div>
+        </div>
+      </div>`;
+    const pane = workspace.querySelector('.Nu.S3'), wrapper = pane.querySelector('.ao9');
+    const canvas = wrapper.querySelector('.ii'), heading = wrapper.querySelector('h2');
+    const nativeHeight = rect(wrapper).height;
+    assert(rect(wrapper).bottom > rect(canvas).bottom, 'fixture exposes the native wrapper below the message');
+
+    enable();
+    assert(css(wrapper).backgroundColor === token('--gp-bg-primary'), 'dark theme paints the exposed wrapper');
+    assert(css(canvas).backgroundColor === 'rgb(255, 255, 255)', 'message canvas stays light');
+    assert(css(canvas.querySelector('p')).color === 'rgb(18, 52, 86)', 'sender formatting is preserved');
+    assert(rect(wrapper).height === nativeHeight && css(pane).overflowY === 'auto', 'native pane geometry is preserved');
+    feature.update({appearanceTheme:'light'});
+    assert(css(wrapper).backgroundColor === token('--gp-bg-primary'), 'wrapper follows the light theme');
+    feature.update({appearanceTheme:'dark'});
+    heading.remove();
+    assert(css(wrapper).backgroundColor === 'rgb(255, 255, 255)', 'a wrapper without a native thread heading keeps its color');
+    wrapper.querySelector('.iY').prepend(heading);
+    feature.stop();
+    assert(css(wrapper).backgroundColor === 'rgb(255, 255, 255)', 'mode OFF restores the native surface');
+  });
   for (const appearanceTheme of ['dark', 'light']) await test(`${appearanceTheme}: newly sent messages get a light canvas before identity metadata arrives`, () => {
     enable({appearanceTheme});
     const envelope = document.createElement('div');
