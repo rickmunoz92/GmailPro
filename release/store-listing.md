@@ -58,7 +58,7 @@ FREE FOR NOW. EVERY FEATURE.
 No payment details, subscription, license or trial countdown are required. Using Gmail Pro does not authorize a payment. Any future paid offer requires separately disclosed pricing and an affirmative purchase.
 
 BEFORE YOU ENABLE GMAIL PRO
-An adult must review the in-extension data disclosure and agree to the Terms. Users must be at least 13; a parent or legal guardian must accept and authorize use for minors. Shortcuts can send, archive or delete mail. Gmail label and layout changes can persist after uninstalling. Pausing mail features does not cancel an earlier subscription; purchase management remains available.
+An adult must review the in-extension data disclosure, Terms and Privacy Policy, then choose Agree and enable Gmail Pro. Users must be at least 13. A parent or legal guardian must accept and authorize use for minors. Shortcuts can send, archive or delete mail. Gmail label and layout changes can persist after uninstalling. Pausing mail features does not cancel an earlier subscription. Purchase management remains available.
 Terms: https://gmail-pro.netlify.app/terms
 Privacy: https://gmail-pro.netlify.app/privacy
 
@@ -112,14 +112,15 @@ the extension ZIP.
 
 ## Reviewer notes template — private review field only
 
-No review license, payment details or subscription are needed for version 1.0.6.
+No review license, payment details or subscription are needed for version 1.0.16.
 Remove obsolete reviewer credentials from the private dashboard field.
 
 1. Install the uploaded ZIP through the store review flow, then open English
    Gmail in Chrome. Use a review-owned inbox containing fictional messages.
-2. Open Gmail Pro. Read the first-use data disclosure and linked Terms/Privacy.
-   Confirm adult eligibility and agreement with both initially unchecked boxes,
-   then choose Agree and enable Gmail Pro. Until then no mail tools run.
+2. With Gmail already open, open Gmail Pro and read the first-use disclosure,
+   Terms version 2026-12-08.1 and Privacy Policy. Select Agree and enable Gmail
+   Pro to confirm eligibility and agreement in one action. Mail features stay
+   paused before agreement and can start in the open Gmail tab without reloading.
    No license activation or payment is required.
 3. Most features start enabled; appearance starts at System with Blue accents.
    Switch Dark/Light and observe the inbox. Auto BCC remains off.
