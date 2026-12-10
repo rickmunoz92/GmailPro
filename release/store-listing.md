@@ -112,7 +112,7 @@ the extension ZIP.
 
 ## Reviewer notes template — private review field only
 
-No review license, payment details or subscription are needed for version 1.0.16.
+No review license, payment details or subscription are needed for version 1.0.17.
 Remove obsolete reviewer credentials from the private dashboard field.
 
 1. Install the uploaded ZIP through the store review flow, then open English

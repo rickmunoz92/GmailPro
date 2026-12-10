@@ -45,6 +45,11 @@
     headerSearchInput: 'input[name="q"]',
     headerSearchClear: 'button[type="button"][aria-label="Clear search"]',
     headerToolbar: '[role="main"] [gh="tm"]',
+    // Direct thread links put the native toolbar above the mail viewport.
+    standaloneThreadMain: '.aeH + .AO > .Tm > .aeF > .nH > [role="main"]:has(> .nH.g.id > .iY)',
+    standaloneThreadToolbar: ':scope > [gh="tm"]',
+    standaloneThreadPager: ':scope > .adF',
+    standaloneThreadBack: ':scope > .G-tF > .G-Ni > [role="button"][act="19"]',
     headerViewport: '.Tm',
     headerRightSplit: ':scope > .Nr.Nm',
     headerSuggestions: '.gssb_c',
@@ -128,6 +133,12 @@
     threadRow: '[role="row"]',
     threadFixed: 'button, [role="button"], [role="toolbar"], [role="region"], h1, h2, h3'
   });
+
+  app.standaloneThreadHeader = main => {
+    const S = app.selectors;
+    if (!main?.matches(S.standaloneThreadMain) || main.closest(S.readingExcluded)) return null;
+    return main.closest(S.headerViewport).parentElement.previousElementSibling;
+  };
 
   // Gmail sets/restores the document cursor when native message dragging
   // starts/ends. That inherited paint change cannot change our chrome layout.

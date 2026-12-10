@@ -901,12 +901,12 @@
 
   // Fresh resolution is also performed at activation time. No captured native
   // button, message ID or guessed recipient count can outlive Gmail's target.
-  function context() {
-    const thread = app.reverseThreads.currentConversation();
-    const shell = thread?.heading.closest(S.readingShell);
+  function context(shell = app.reverseThreads.currentConversation()?.heading.closest(S.readingShell)) {
     if (!shell || !visible(shell)) return null;
     const main = shell.closest(S.main);
-    const toolbars = [...main.querySelectorAll(S.primaryToolbar)].filter(visible);
+    const header = app.standaloneThreadHeader(main);
+    const toolbarSelector = header ? S.standaloneThreadToolbar + ' > [gh="mtb"]' : S.primaryToolbar;
+    const toolbars = [...(header || main).querySelectorAll(toolbarSelector)].filter(visible);
     if (toolbars.length !== 1) return null;
     const toolbar = toolbars[0], more = toolbar.querySelector(S.toolbarMore);
     if (!visible(more)) return null;
@@ -979,15 +979,16 @@
     queueMicrotask(() => { queued = false; if (enabled) refresh(); });
   }
 
-  function watch(current, threadLabels) {
+  function watch(current, threadLabels, activeShell) {
     for (const label of [...threadLabels, ...document.querySelectorAll(S.nativeNotice)]) if (ownsChrome(label)) {
       observer.observe(label, { childList: true, subtree: true, characterData: true });
     }
     if (current) observedContext = { shell: current.shell, toolbar: current.toolbar, toolbarHost: current.toolbarHost };
     // Keep the small shell/toolbar spine alive while Gmail temporarily hides
     // the thread or removes its toolbar, so restoration needs no polling.
-    if (!observedContext?.shell.isConnected) return;
-    const { shell, toolbar, toolbarHost } = observedContext;
+    const shell = activeShell || observedContext?.shell;
+    if (!shell?.isConnected) return;
+    const { toolbar, toolbarHost } = observedContext?.shell === shell ? observedContext : {};
     const watched = new Set();
     const watchNode = node => {
       if (!node || watched.has(node) || !ownsChrome(node)) return;
@@ -1026,6 +1027,15 @@
         if (node === document.body) break;
       }
     }
+    const header = app.standaloneThreadHeader(shell.closest(S.main));
+    if (header) {
+      // The sibling header can finish loading after the thread is visible.
+      watchNode(header.parentElement);
+      observer.observe(header, { childList: true, subtree: true, attributes: true, attributeOldValue: true,
+        attributeFilter: ["class", "style", "hidden", "aria-hidden", "aria-label", "disabled", "aria-disabled", "data-gp-message-actions-overflow"] });
+      return;
+    }
+    if (!toolbar) return;
     observer.observe(toolbar, { childList: true, subtree: true, attributes: true, attributeOldValue: true,
       attributeFilter: ["style", "hidden", "aria-hidden", "disabled", "aria-disabled"] });
     for (let parent = toolbarHost; parent; parent = parent.parentElement) {
@@ -1039,15 +1049,15 @@
   function refresh() {
     if (!enabled) return;
     observer.disconnect();
-    let current, threadLabels = [];
+    let current, shell, threadLabels = [];
     try {
       restore();
       threadLabels = updateThreadLabels();
       refreshRead();
       refreshFiling();
       if (!enabled) return;
-      current = context();
-      const shell = current?.shell || app.reverseThreads.currentConversation()?.heading.closest(S.readingShell);
+      shell = app.reverseThreads.currentConversation()?.heading.closest(S.readingShell);
+      current = shell ? context(shell) : null;
       updateRecipientLabels(shell);
       updateEmailContacts(shell);
       if (!current?.actions.size) { group?.remove(); return; }
@@ -1092,7 +1102,7 @@
       // Watch toolbar readiness only after our own control writes. Otherwise a
       // hidden optional action can perpetually enqueue microtask refreshes.
       if (enabled) {
-        watch(current, threadLabels);
+        watch(current, threadLabels, shell);
         if (pendingFiling) watchFiling(pendingFiling);
         positionFilingNotice();
       }

@@ -66,8 +66,8 @@
     f.pager.style.marginLeft = '0'; owner.append(anchor, f.pager); f.toolbar.append(owner);
     return { ...f, sort, anchor, owner, menu, opened: () => opened };
   }
-  function searchClearFixture() {
-    const f = fixture(), clear = document.createElement('button');
+  function searchClearFixture(f = fixture()) {
+    const clear = document.createElement('button');
     clear.type = 'button'; clear.setAttribute('aria-label', 'Clear search');
     clear.innerHTML = '<svg width="24" height="24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     let clears = 0;
@@ -720,7 +720,8 @@
     f.sort.firstElementChild.textContent = 'Unsupported order'; await start(true);
     assert(f.shell.hasAttribute('data-gp-header-search-row') && !f.sort.hasAttribute('data-gp-search-sort'), 'unknown wide native sort leaves the toolbar unchanged');
     f.sort.firstElementChild.textContent = 'Showing most relevant'; await settle();
-    assert(f.form.hasAttribute('data-gp-toolbar-search') && rect(f.shell).height === 0 && f.sort.hasAttribute('data-gp-search-sort'), 'recognized native sort invalidates a failed layout');
+    assert(f.form.getAttribute('data-gp-toolbar-search') === 'field' && rect(f.shell.querySelector('header')).height === 0 &&
+      f.sort.hasAttribute('data-gp-search-sort'), 'recognized native sort returns beside the visible field');
     await idleHeader();
   });
   await test('search width stays fixed across selection actions and uses compact fallback', async () => {
@@ -788,6 +789,10 @@
     split.addEventListener('click', () => splitClicks++);
     await start(true);
     const colors = [];
+    const accent = document.createElement('span');
+    accent.hidden = true;
+    accent.style.color = 'var(--gp-accent-ui)';
+    f.shell.append(accent);
     assert(f.shell.querySelectorAll('[aria-label="Settings"], [aria-label="Ask Gemini"]').length === 2, 'one native button per action');
     for (const theme of ['dark', 'light']) {
       document.documentElement.dataset.gpTheme = theme;
@@ -808,13 +813,17 @@
         const glyph = getComputedStyle(f.gemini, '::after');
         assert(glyph.maskImage !== 'none' && getComputedStyle(f.settings, '::after').maskImage !== 'none', 'both toolbar glyphs have a paint source');
         const iconColor = glyph.backgroundColor;
-        assert(iconColor === getComputedStyle(control('toggle')).color, 'Gemini uses the same monochrome foreground as the arrow');
+        assert(iconColor === getComputedStyle(f.settings, '::after').backgroundColor, 'Gemini and Settings share the monochrome foreground');
+        assert(getComputedStyle(control('toggle').querySelector('svg')).stroke === getComputedStyle(accent).color, 'chevron uses the selected accent');
         assert(f.settings.parentElement === f.settingsOwner && f.gemini.parentElement.parentElement === f.geminiOwner, 'native ancestry stays intact');
         colors.push(iconColor);
         control('toggle').click();
       }
     }
     assert(new Set(colors).size === 2, 'foreground updates with the theme');
+    const chevron = control('toggle').querySelector('svg'), blue = getComputedStyle(chevron).stroke;
+    document.documentElement.dataset.gpAccent = 'purple';
+    assert(getComputedStyle(chevron).stroke === getComputedStyle(accent).color && getComputedStyle(chevron).stroke !== blue, 'chevron updates with a new accent');
     assert(settingsClicks === 4 && geminiClicks === 4 && splitClicks === 4, 'original handlers receive one click per gesture');
   });
   await test('toolbar header tools adapt to unavailable Gemini and rebuilt native controls', async () => {
@@ -1054,26 +1063,35 @@
       await idleHeader();
     }
   });
-  await test('cramped search sorting stays native and usable while the arrow is hidden', async () => {
-    const f = searchSortFixture(840); await start(true);
-    assert(rect(f.shell).height === 0 && control('toggle').hidden, 'sort plus compact search only hide the arrow');
+  await test('cramped search sorting keeps the query and chevron in the top bars', async () => {
+    const f = searchSortFixture(840), banner = f.shell.querySelector('header');
+    f.input.value = 'subject:synthetic';
+    await start(true);
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && rect(banner).height === 0 &&
+      !control('toggle').hidden, 'the collapsed header keeps the query in its slim top row and the chevron in the toolbar');
     for (const theme of ['light', 'dark']) {
       document.documentElement.dataset.gpTheme = theme; await settle();
-      f.input.value = 'subject:synthetic'; control('search').click(); await settle();
-      assert(document.activeElement === f.input && rect(f.form).left >= 0, 'native search opens with keyboard focus');
-      assert(rect(f.form).right + 8 <= rect(f.sort).left, 'search overlay clears native sorting');
+      f.input.focus();
+      assert(document.activeElement === f.input && rect(f.form).left >= 0 && control('search').hidden, 'native input is directly focusable beside the sort control');
+      assert(rect(f.form).right + 8 <= rect(f.sort).left && rect(f.form).bottom <= rect(f.toolbar).top, 'search row clears native sorting and mail actions');
       f.sort.click(); await settle();
       f.menu.querySelector('[role="menuitem"]').click(); await settle();
       assert(f.opened() > 0, 'original native sorting handler works');
       f.input.focus(); await settle();
       f.input.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true})); await settle();
-      assert(f.input.value === 'subject:synthetic' && document.activeElement === control('search'), 'Escape retains query and returns focus');
+      assert(f.input.value === 'subject:synthetic' && document.activeElement === f.input &&
+        f.form.getAttribute('data-gp-toolbar-search') === 'field', 'Escape leaves the query in the original input');
     }
+    control('toggle').click(); await settle();
+    assert(rect(banner).height > 0 && !control('toggle').hidden && !f.form.hasAttribute('data-gp-toolbar-search') &&
+      f.input.value === 'subject:synthetic' && saved.headerCollapsed === false, 'the expanded header shows Gmail’s own field and still offers collapse');
+    control('toggle').click(); await settle();
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && saved.headerCollapsed === true, 'collapse returns to the slim search row');
     await idleHeader();
     const old = f.toolbar, replacement = old.cloneNode(true); old.replaceWith(replacement); await settle();
-    assert(control('toggle').hidden && rect(f.shell).height === 0 && !old.hasAttribute('data-gp-header-toolbar'), 'rebuilt toolbar keeps the arrow hidden and releases old ownership');
+    assert(!control('toggle').hidden && rect(banner).height === 0 && !old.hasAttribute('data-gp-header-toolbar'), 'replacement keeps the chevron and releases old ownership');
     workspace.style.width = '1400px'; await settle();
-    assert(!control('toggle').hidden, 'widening the replacement restores the arrow');
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && !control('toggle').hidden, 'widening returns the query to the replacement toolbar');
   });
   await test('narrow icon opens and closes without losing query', async () => {
     const f=fixture(1000); await start(true); f.input.value='subject:synthetic';
@@ -1121,6 +1139,72 @@
       f.clear.querySelector('path').dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, button:0})); await settle();
       assert(location.hash === mailbox && f.input.value === '', 'X restores the unfiltered mailbox without a reload');
       assert(f.clears() === 1, 'Gmail clears the query once, including clicks on the icon');
+    }
+  });
+  await test('clearing search keeps Compose in the toolbar through a crowded Inbox rebuild', async () => {
+    const f = searchClearFixture(composeFixture());
+    workspace.style.width = '1280px';
+    f.navigate('#search/synthetic'); f.input.value = 'synthetic';
+    await start(true);
+    const brand = f.composeShell.querySelector('.gmail-pro-sidebar-brand');
+    const compose = f.toolbar.querySelector('.gmail-pro-toolbar-compose'), form = f.form;
+    assert(brand && compose, 'search starts with Compose relocated');
+    let clicks = 0;
+    f.source.addEventListener('click', () => clicks++);
+    const sameSidebar = () => assert(f.composeShell.querySelector('.gmail-pro-sidebar-brand') === brand &&
+      !f.source.checkVisibility() && rect(f.composeShell).height === 44, 'no frame exposes the sidebar Compose row');
+    const watchFrames = async (count = 5) => {
+      for (let i = 0; i < count; i++) { await new Promise(requestAnimationFrame); sameSidebar(); }
+    };
+    const replacement = f.toolbar.cloneNode(true), actions = replacement.querySelector('[gh="mtb"]');
+    const select = actions.querySelector('.G-as3'), selectGroup = select.parentElement;
+    const nativeActions = document.createElement('div'), replies = document.createElement('div');
+    actions.style.width = 'max-content'; nativeActions.style.width = '680px';
+    replies.className = 'gmail-pro-message-actions';
+    replies.style.cssText = 'width:140px;box-sizing:border-box;flex:none';
+    const reply = document.createElement('button'); reply.textContent = 'Reply';
+    replies.append(reply);
+    actions.replaceChildren(selectGroup, nativeActions, replies);
+    select.hidden = true;
+
+    // The old search view can survive the route change before the positive-size
+    // destination toolbar appears without Select and then gains that anchor.
+    f.clear.click(); await watchFrames();
+    assert(location.hash === '#inbox' && !f.input.value, 'native clear completes before the replacement');
+    f.toolbar.replaceWith(replacement);
+    await watchFrames(12);
+    assert(rect(replacement).height > 0 && !replacement.querySelector('.gmail-pro-toolbar-compose'), 'positive but unfinished toolbar is allowed to settle');
+    select.hidden = false;
+    await watchFrames();
+    assert(select.nextElementSibling === compose && compose.checkVisibility(), 'the existing button moves to the ready mailbox toolbar');
+    assert(replacement.hasAttribute('data-gp-message-actions-overflow') && !reply.checkVisibility(), 'duplicate reply shortcuts yield space to Compose');
+    assert(f.form === form && f.form.parentElement === f.parent && Object.keys(saved).length === 0, 'native search ownership and header preference are retained');
+    compose.click(); assert(clicks === 1, 'the retained shortcut invokes the native Compose handler once');
+    await idleHeader(12);
+  });
+  await test('clearing search releases the Compose handoff on timeout or newer navigation', async () => {
+    for (const superseded of [false, true]) {
+      const f = searchClearFixture(composeFixture());
+      f.navigate('#search/synthetic'); f.input.value = 'synthetic';
+      await start(true);
+      const brand = f.composeShell.querySelector('.gmail-pro-sidebar-brand'), nativeTimeout = window.setTimeout;
+      let expire, deadlines = 0;
+      window.setTimeout = (fn, ms, ...args) => ms === 3000 ? (expire = fn, deadlines++, -998) : nativeTimeout(fn, ms, ...args);
+      try {
+        f.clear.click(); await settle();
+        f.select.hidden = true; await settle();
+        assert(deadlines === 1 && brand.isConnected && !f.source.checkVisibility(), 'even an in-place rebuild holds the wordmark with one deadline');
+        if (superseded) f.navigate('#sent');
+        else expire();
+        await settle();
+        assert(!brand.isConnected && f.source.checkVisibility() && !document.querySelector('.gmail-pro-toolbar-compose'), 'native Compose returns when the handoff ends without a valid anchor');
+        if (superseded) {
+          expire(); await settle();
+          assert(location.hash === '#sent' && f.source.checkVisibility(), 'the superseded deadline cannot move Gmail or hide Compose');
+        }
+        f.select.hidden = false; await settle();
+        assert(document.querySelectorAll('.gmail-pro-toolbar-compose').length === 1 && !f.source.checkVisibility(), 'later native readiness recovers one toolbar Compose');
+      } finally { window.setTimeout = nativeTimeout; }
     }
   });
   await test('native search X falls back to Inbox for a directly opened search and respects mode OFF', async () => {
@@ -1382,17 +1466,22 @@
     assert(f.menu.hidden && document.activeElement === f.sort && f.opened() === 2, 'Escape stays native');
     assert(f.input.value === 'in:inbox' && f.form.parentElement === f.parent && location.hash === '#search/in%3Ainbox', 'extension never changes search query or native route');
   });
-  await test('search sorting reserves compact space when selection actions grow and search opens', async () => {
-    const f = searchSortFixture(1000); await start(true);
-    assert(document.querySelector('.gmail-pro-header-controls').dataset.narrow === 'true', 'search compacts before native controls overlap');
-    control('search').click(); await settle();
-    assert(rect(f.form).right + 8 <= rect(f.sort).left && rect(f.sort).width === 32, 'expanded compact search clears sort icon');
-    f.actions.style.width = '440px'; await settle();
-    assert(f.form.getAttribute('data-gp-toolbar-search') === 'field' && rect(f.form).right + 8 <= rect(f.sort).left, 'native selection changes preserve sorting space');
+  await test('search sorting and the visible query stay accessible when selection actions grow', async () => {
+    const f = searchSortFixture(1140);
+    f.input.value = 'in:inbox';
+    await start(true);
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && f.form.getAttribute('data-gp-toolbar-search') === 'field' &&
+      rect(f.form).width >= 220 && rect(f.form).width < 360, 'a shorter editable field fits the toolbar');
+    assert(rect(f.form).right + 8 <= rect(f.sort).left && rect(f.sort).width === 32, 'inline field clears the sort icon');
+    f.input.focus();
+    f.actions.style.width = '560px'; await settle();
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && f.form.getAttribute('data-gp-toolbar-search') === 'field' &&
+      rect(f.form).right + 8 <= rect(f.sort).left && document.activeElement === f.input, 'more native actions move search and sort together without losing focus');
     f.sort.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true})); f.sort.click(); await settle();
-    assert(!control('close').hidden && !f.menu.hidden, 'native sort pointer does not dismiss compact search');
+    assert(control('close').hidden && !f.menu.hidden, 'native sort opens without a dismissible search overlay');
     f.menu.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})); await settle();
-    assert(f.menu.hidden && !control('close').hidden && document.activeElement === f.sort, 'native menu Escape preserves compact search and native focus');
+    assert(f.menu.hidden && f.input.value === 'in:inbox' && f.form.getAttribute('data-gp-toolbar-search') === 'field' &&
+      document.activeElement === f.sort, 'native menu Escape preserves the visible query and sort focus');
   });
   await test('search sorting restores replaced native controls and never duplicates icons', async () => {
     const f = searchSortFixture(); await start(true); const glyph = document.querySelector('.gmail-pro-search-sort-icon'), replacement = f.toolbar.cloneNode(true), old = f.sort;

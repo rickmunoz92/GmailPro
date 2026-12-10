@@ -150,6 +150,12 @@
   }
   [gh="tm"] [role="button"]:hover { background-color: var(--gp-hover) !important; }
   [gh="tm"] :is(svg, .T-I-J3, .T-Jo) { filter: var(--gp-icon-filter); }
+  /* Gmail briefly disables these two actions while the reading pane switches
+     threads. Hold their paint while Gmail still owns availability and clicks. */
+  [role="main"]:has(> .Nr.Nm[gh="tl"] > .Nu.S3) > [gh="tm"] [gh="mtb"]
+  [role="button"]:is([act="7"], [act="290"])[aria-disabled="true"]:not(:hover, :focus-visible, :active) .T-I-J3 {
+    transition-delay: 350ms;
+  }
   /* Native dark Gmail assigns white to the range's nested spans independently
      of the button. Normalize only this paging control, not menu contents. */
   [gh="tm"] .amH :is(.Dj, .ts, span) { color: var(--gp-text-secondary) !important; }
@@ -773,7 +779,10 @@ html.gmail-pro-apple-mail-mode .gmail-pro-copy-notice {
 }
 /* Overflow releases the native footer synchronously, before observer delivery.
    Keep native nodes/styles/handlers intact and exclude received/editor content. */
-@scope (html.gmail-pro-apple-mail-mode [role="main"]:not(:has([gh="tm"][data-gp-message-actions-overflow])) .iY:has(h2[data-thread-perm-id][data-legacy-thread-id])) to (.ii, .a3s, [contenteditable], form, [role="region"], [role="dialog"], [role="menu"], [role="listbox"]) {
+@scope (html.gmail-pro-apple-mail-mode [role="main"]:not(
+  :has([gh="tm"][data-gp-message-actions-overflow]),
+  .aeH:has(> [gh="tm"][data-gp-message-actions-overflow]) + .AO > .Tm > .aeF > .nH > [role="main"]
+) .iY:has(h2[data-thread-perm-id][data-legacy-thread-id])) to (.ii, .a3s, [contenteditable], form, [role="region"], [role="dialog"], [role="menu"], [role="listbox"]) {
   /* Hide only after the live native footer has a working top replacement. */
   :scope[data-gp-actions-ready] .btDi4d:has([data-gp-native-actions]):not(:has([contenteditable], input[name="composeid"])),
   :scope[data-gp-actions-ready] .gA:has([data-gp-native-actions]):not(:has([contenteditable], input[name="composeid"])),
@@ -1120,6 +1129,8 @@ html.gmail-pro-apple-mail-mode :is(.w-asV, header[role="banner"])[data-gp-header
 }
 html.gmail-pro-apple-mail-mode .w-asV[data-gp-header-collapsed][data-gp-header-search-row] {
   height: 40px !important; min-height: 40px !important;
+  background-color: var(--gp-bg-secondary) !important;
+  visibility: visible;
 }
 html.gmail-pro-apple-mail-mode form[data-gp-toolbar-search] {
   position: fixed !important;
@@ -1262,6 +1273,7 @@ html.gmail-pro-apple-mail-mode header[role="banner"] :is(
   position: fixed;
   left: var(--gp-header-toggle-left); top: var(--gp-header-toggle-top);
   background: var(--gp-bg-secondary);
+  color: var(--gp-accent-ui);
 }
 .gmail-pro-header-controls button {
   width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 5px;

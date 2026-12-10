@@ -9,20 +9,24 @@
   const releaseDay = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit'
   });
+  const reviewWindow = 24 * 60 * 60 * 1000;
   const notes = [...upcoming.children, ...released.children].map(entry => ({
-    entry, date: readDate(entry)
+    entry, ...readTiming(entry)
   }));
-  const dated = notes.filter(note => note.date);
-  const undated = notes.filter(note => !note.date);
-  let renderedDay;
-  let hasScheduledNotes;
   let timer;
 
-  function readDate(entry) {
-    const date = entry.querySelector('.release-meta time[datetime]')?.dateTime ?? '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  function readTiming(entry) {
+    const time = entry.querySelector('.release-meta time[datetime]');
+    const date = time?.dateTime ?? '';
+    if (time?.hasAttribute('data-review-submitted') && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(date)) {
+      const submitted = Date.parse(date);
+      if (Number.isFinite(submitted) && new Date(submitted).toISOString() === date.replace('Z', '.000Z')) {
+        return { date, reviewUntil: submitted + reviewWindow };
+      }
+    }
     // Reject dates that JavaScript rolls into a different month.
-    return new Date(date).toJSON()?.slice(0, 10) === date ? date : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date).toJSON()?.slice(0, 10) === date) return { date };
+    return { date: '' };
   }
 
   function placeNotes(list, entries) {
@@ -40,20 +44,30 @@
     );
     const today = `${year}-${month}-${day}`;
 
-    if (today !== renderedDay) {
-      const scheduled = dated.filter(note => note.date > today).sort((a, b) => a.date.localeCompare(b.date));
-      const published = dated.filter(note => note.date <= today).sort((a, b) => b.date.localeCompare(a.date));
-      const focused = document.activeElement;
-      placeNotes(upcoming, [...scheduled, ...undated]);
-      placeNotes(released, published);
-      upcomingSection.hidden = upcoming.childElementCount === 0;
-      if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
-      hasScheduledNotes = scheduled.length > 0;
-      renderedDay = today;
+    const waiting = [], history = [], undated = [];
+    let delay = Infinity;
+    for (const note of notes) {
+      if (!note.date) {
+        undated.push(note);
+      } else {
+        const remaining = note.reviewUntil === undefined
+          ? (note.date > today ? 60_000 - now.getTime() % 60_000 : 0)
+          : note.reviewUntil - now.getTime();
+        if (remaining > 0) {
+          waiting.push(note);
+          delay = Math.min(delay, remaining);
+        } else {
+          history.push(note);
+        }
+      }
     }
-
-    // Check at the next minute boundary only while a dated release can move.
-    if (hasScheduledNotes && !document.hidden) timer = setTimeout(update, 60_000 - now.getTime() % 60_000);
+    const focused = document.activeElement;
+    placeNotes(upcoming, [...waiting.sort((a, b) => a.date.localeCompare(b.date)), ...undated]);
+    placeNotes(released, history.sort((a, b) => b.date.localeCompare(a.date)));
+    const hideUpcoming = upcoming.childElementCount === 0;
+    if (upcomingSection.hidden !== hideUpcoming) upcomingSection.hidden = hideUpcoming;
+    if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
+    if (Number.isFinite(delay) && !document.hidden) timer = setTimeout(update, delay);
   }
 
   update();

@@ -378,11 +378,11 @@ choice saves immediately through the existing Chrome Sync preferences and applie
 across Gmail tabs/accounts in this profile.
 Expand it to reach Gmail’s main menu, settings, support, and account controls.
 
-When a full field does not fit, a search icon opens the same native search over
-the toolbar. Close it with its × button or Escape after dismissing native search
-popups; the query is retained. Gmail’s native `/` search shortcut and keyboard
-focus reveal the field too. Suggestions and advanced filters stay native. The
-filter panel’s outer position follows the relocated search field.
+Search results and messages opened from them keep the query visible in Gmail’s
+editable search field, which can shorten to fit the toolbar. On other views, a
+compact search icon opens the same field when needed. The × button and Escape
+close that overlay. Gmail’s `/` shortcut, suggestions, and advanced filters
+stay native.
 
 The extension positions the original search form without cloning or reparenting
 it. A bounded header controller watches only chrome and shallow ancestor changes,
@@ -391,8 +391,9 @@ header changes. The right-split main wrapper fills Gmail’s measured viewport t
 remove its otherwise retained header-height allowance. Pane widths and scroll
 positions remain Gmail-owned.
 
-If even compact search runs out of room in the toolbar, a slim row holds the
-native search field while the Gmail banner stays collapsed. Widen the window to
+If the toolbar is too crowded for the active query or the compact search icon, a
+slim row holds the search field above the actions while the Gmail banner stays
+collapsed. Widen the window to
 return search to the toolbar. If the native header, search or toolbar cannot be
 identified, Gmail’s original layout returns. Turning Apple Mail Mode off
 restores all native placement and removes the controller. No extra permissions,

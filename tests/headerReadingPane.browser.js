@@ -117,6 +117,153 @@
     f.select(1); await frames(); results.hidden = true; return;
   }
   results.textContent = '';
+  await test('Archive and Snooze stay steady through a native thread-switch pulse', async () => {
+    const f = await fixture({ width: 1400, footer: true });
+    const split = f.pane.parentElement;
+    split.classList.add('Nr', 'Nm'); split.setAttribute('gh', 'tl');
+    const actions = f.actions.querySelector('.native-actions');
+    actions.insertAdjacentHTML('beforeend', `
+      <div role="button" act="7" aria-label="Archive" aria-disabled="false"><span><span class="T-I-J3">A</span></span></div>
+      <div role="button" act="290" aria-label="Snooze" aria-disabled="false"><span><span class="T-I-J3">S</span></span></div>
+      <div role="button" act="9" aria-label="Report spam" aria-disabled="false"><span><span class="T-I-J3">R</span></span></div>`);
+    const style = document.createElement('style');
+    style.textContent = `
+      .native-actions [role="button"] .T-I-J3 { opacity: .7; transition: opacity 150ms; }
+      .native-actions [role="button"][aria-disabled="true"] .T-I-J3 { opacity: .35; }`;
+    workspace.append(style);
+    const buttons = [...actions.querySelectorAll('[act]')], [archive, snooze, report] = buttons;
+    const glyph = node => getComputedStyle(node.querySelector('.T-I-J3'));
+    const setDisabled = disabled => buttons.forEach(node => node.setAttribute('aria-disabled', String(disabled)));
+    let nativeClicks = 0;
+    archive.addEventListener('click', () => { if (archive.getAttribute('aria-disabled') === 'false') nativeClicks++; });
+    await frames();
+
+    for (const switchThread of [() => f.rows[1].click(),
+      () => f.list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))]) {
+      switchThread();
+      setDisabled(true);
+      const until = performance.now() + 260;
+      let otherActionDimmed = false;
+      while (performance.now() < until) {
+        assert([archive, snooze].every(node => node.getAttribute('aria-disabled') === 'true' && glyph(node).opacity === '0.7'),
+          'the two glyphs keep their normal paint on every frame while native actions are disabled');
+        otherActionDimmed ||= Number(glyph(report).opacity) < 0.6;
+        await frames(1);
+      }
+      setDisabled(false);
+      assert(otherActionDimmed, 'other actions still dim at native speed');
+      assert([archive, snooze].every(node => glyph(node).transitionDelay === '0s' && glyph(node).opacity === '0.7'),
+        'the brief pulse ends without a late flash');
+    }
+
+    setDisabled(true);
+    archive.click();
+    assert(nativeClicks === 0, 'the paint delay never enables Archive');
+    await new Promise(resolve => setTimeout(resolve, 550));
+    assert([archive, snooze].every(node => glyph(node).opacity === '0.35'), 'a sustained native disabled state dims normally');
+    app.appearance.stop();
+    assert(glyph(archive).transitionDelay === '0s' && glyph(snooze).transitionDelay === '0s', 'mode OFF releases the visual hold');
+  });
+  await test('choosing a search suggestion keeps the query in the standalone toolbar at desktop widths', async () => {
+    const f = await fixture({ width: 1400, footer: true });
+    const main = f.pane.closest('[role="main"]');
+    const input = f.form.querySelector('input'), formParent = f.form.parentElement;
+    const source = workspace.querySelector('[gh="cm"]');
+    let composeClicks = 0;
+    source.addEventListener('click', () => composeClicks++);
+    input.value = 'sample';
+    const sort = document.createElement('button');
+    sort.textContent = 'Most relevant';
+    f.toolbar.querySelector('.Di').before(sort);
+    const navigate = hash => {
+      history.replaceState(null, '', hash);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    navigate('#search/sample');
+    await frames();
+    const controls = document.querySelector('.gmail-pro-header-controls');
+    const brand = document.querySelector('.gmail-pro-sidebar-brand');
+    assert(sort.hasAttribute('data-gp-search-sort'), 'search results have a sort control');
+    assert(brand && controls, 'results have Gmail Pro controls and branding');
+
+    const view = document.createElement('div');
+    // Match the available mail area in the 1280px desktop Gmail window.
+    view.style.cssText = 'flex:1;min-width:0;margin-right:32px';
+    source.closest('nav').style.width = '216px';
+    view.innerHTML = '<div class="aeH"></div><div class="AO"><div class="Tm"><div class="aeF"><div class="nH"><div role="main"><div class="nH g id"></div></div></div></div></div></div>';
+    const thread = f.pane.querySelector('.iY');
+    const suggestions = document.createElement('div');
+    suggestions.className = 'gssb_c';
+    suggestions.innerHTML = '<button type="button">Synthetic conversation 1</button>';
+    suggestions.firstElementChild.addEventListener('click', () => {
+      suggestions.remove();
+      view.querySelector('.nH.g.id').append(thread);
+      main.after(view);
+      main.hidden = true;
+      navigate('#search/sample/thread-0');
+    });
+    f.form.append(suggestions);
+    suggestions.firstElementChild.click();
+    await frames();
+    assert(location.hash === '#search/sample/thread-0' && f.shell.hasAttribute('data-gp-header-collapsed'), 'the native suggestion opens the message directly with the header collapsed');
+
+    const header = view.querySelector('.aeH');
+    header.innerHTML = '<div gh="tm"><div gh="mtb"><div class="G-tF"><div class="G-Ni"><div role="button" act="19" aria-label="Back" tabindex="0">Back</div></div><div class="native-actions" style="width:535px"><button aria-label="Archive">Archive</button></div><div class="native-more" role="button" tabindex="0" aria-label="More email options">More</div></div></div><div class="adF" style="margin-left:auto;width:90px;flex:none"><button aria-label="Newer" disabled>Newer</button><button aria-label="Older" disabled>Older</button></div></div>';
+    const toolbar = header.firstElementChild, pager = toolbar.querySelector('.adF');
+    workspace.style.width = '1280px';
+    await frames();
+    assert(toolbar.hasAttribute('data-gp-header-toolbar') && f.form.hasAttribute('data-gp-toolbar-search'), 'Gmail Pro binds to the sibling toolbar');
+    assert(!document.documentElement.hasAttribute('data-gp-search-sort-active') && !sort.hasAttribute('data-gp-search-sort'), 'results-only sort clears inside a thread');
+    assert(document.querySelector('.gmail-pro-header-controls') === controls, 'the same header controls survive');
+    const toggle = controls.querySelector('[data-gp-header-action="toggle"]');
+    assert(!toggle.hidden && rect(pager).right <= rect(toggle).left, 'the chevron clears the native pager');
+    assert(rect(toolbar).width === 1032, 'the fixture matches the available width in Gmail');
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && rect(f.form).top >= rect(toolbar).top &&
+      rect(f.form).bottom <= rect(toolbar).bottom && rect(f.form).right < rect(pager).left, 'the query fits beside the mail actions at the reported width');
+    assert(f.form.getAttribute('data-gp-toolbar-search') === 'field' && input.value === 'sample' && f.form.parentElement === formParent, 'the original query remains visible and editable');
+    const back = toolbar.querySelector('[aria-label="Back"]'), compose = toolbar.querySelector('.gmail-pro-toolbar-compose');
+    assert(back.parentElement.nextElementSibling === compose && compose.checkVisibility(), 'toolbar Compose sits beside native Back');
+    assert(workspace.querySelector('.gmail-pro-sidebar-brand') === brand && !source.checkVisibility(), 'the same sidebar wordmark replaces native Compose');
+    compose.click();
+    assert(composeClicks === 1, 'toolbar Compose delegates to Gmail once');
+    const nativeReply = thread.querySelector('.btDi4d .bkH');
+    const reply = toolbar.querySelector('[data-gp-message-action="reply"]');
+    assert(reply && !reply.checkVisibility() && nativeReply.checkVisibility(), 'Gmail’s reply actions are available when the toolbar needs space for the query');
+    nativeReply.click();
+    assert(f.calls.at(-1) === 'Reply', 'native Reply remains usable');
+
+    workspace.style.width = '1060px';
+    await frames();
+    assert(f.shell.hasAttribute('data-gp-header-search-row') && rect(f.form).bottom <= rect(toolbar).top, 'the slim search row is reserved for narrower windows');
+    const banner = f.shell.querySelector('header');
+    assert(getComputedStyle(f.shell).visibility === 'visible' && getComputedStyle(banner).visibility === 'hidden' &&
+      getComputedStyle(f.shell).backgroundColor === getComputedStyle(toolbar).backgroundColor, 'the narrow row uses the toolbar theme with the Gmail banner collapsed');
+
+    workspace.style.width = '1800px';
+    await frames();
+    assert(!f.shell.hasAttribute('data-gp-header-search-row') && rect(f.form).top >= rect(toolbar).top &&
+      rect(f.form).right <= rect(pager).left, 'widening returns the query to the action row');
+    assert(toolbar.querySelector('.gmail-pro-toolbar-compose') === compose && workspace.querySelector('.gmail-pro-sidebar-brand') === brand, 'widening keeps both Compose and the wordmark');
+    assert(reply.checkVisibility() && !nativeReply.checkVisibility(), 'toolbar Reply returns with room');
+    toolbar.setAttribute('data-gp-message-actions-overflow', '');
+    assert(nativeReply.checkVisibility(), 'overflow reveals native Reply synchronously for standalone threads');
+    toolbar.removeAttribute('data-gp-message-actions-overflow');
+    reply.click();
+    assert(f.calls.filter(call => call === 'Reply').length === 2, 'toolbar Reply delegates once to this thread');
+    await frames();
+    back.addEventListener('click', () => {
+      f.pane.append(thread);
+      view.remove();
+      main.hidden = false;
+      navigate('#search/sample');
+    });
+    await idle(f, 12);
+    back.click();
+    await frames();
+    assert(f.toolbar.hasAttribute('data-gp-header-toolbar') && sort.hasAttribute('data-gp-search-sort'), 'native Back returns to the styled split results');
+    assert(!toolbar.hasAttribute('data-gp-header-toolbar') && !toolbar.querySelector('.gmail-pro-message-actions'), 'the departed toolbar releases Gmail Pro controls');
+    assert(f.shell.hasAttribute('data-gp-header-collapsed') && settingsWrites === 0, 'navigation respects the saved header choice');
+  });
   await test('Select all marks every checked conversation read with the reading pane open', async () => {
     const f = await fixture({ width: 1400, refresh: true }), select = f.actions.querySelector('.G-as3 [role="checkbox"]');
     assert(f.refreshGroup.checkVisibility() && select.checkVisibility(), 'Refresh and Select remain visible with an open conversation');

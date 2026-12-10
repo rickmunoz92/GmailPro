@@ -25,6 +25,7 @@
       <li id="past"><div class="release-meta"><time datetime="2026-11-16">November 16</time></div></li>
       <li id="pending"><div class="release-meta">Awaiting a date</div></li>
       <li id="invalid"><div class="release-meta"><time datetime="2026-02-30">Invalid date</time></div></li>
+      <li id="submitted"><div class="release-meta"><a href="#submitted">1.0.13</a> Submitted for review <time data-review-submitted datetime="2026-11-18T16:24:37Z">November 18</time></div></li>
     </ol>
   </section>
   <section class="release-group" aria-labelledby="store-releases">
@@ -40,6 +41,9 @@
   </section>
   <script>
     const keepPending = new URLSearchParams(location.search).has('pending');
+    const testSubmission = new URLSearchParams(location.search).has('submission');
+    if (testSubmission) now = '2026-11-19T16:24:36Z';
+    else document.getElementById('submitted').remove();
     if (!keepPending) {
       document.getElementById('pending').remove();
       document.getElementById('invalid').remove();
@@ -53,6 +57,19 @@
       const pending = keepPending ? ',pending,invalid' : '';
 
       try {
+        if (testSubmission) {
+          const link = document.querySelector('#submitted a');
+          link.focus();
+          assert(ids('upcoming') === 'submitted' && nextCheck?.delay === 1000, 'Submission stays upcoming just before 24 hours');
+          now = '2026-11-19T16:24:37Z';
+          nextCheck.run();
+          assert(ids('store') === 'next,submitted,scheduled,previous,past' && group('upcoming').hidden, 'Submission moves to history at 24 hours and Upcoming hides');
+          assert(document.activeElement === link && link.parentElement.textContent.includes('Submitted for review'), 'The link and confirmed submission status survive the move');
+          assert(!nextCheck, 'No timer remains when Upcoming clears');
+          results.textContent = 'PASS submission rollover';
+          results.dataset.failures = '0';
+          return;
+        }
         assert(ids('upcoming') === 'scheduled,next' + pending && ids('store') === 'previous,past', 'Dates in either list follow the Mountain calendar');
         assert(nextCheck?.delay === 1000, 'The open page checks again at the minute boundary');
         const link = document.querySelector('#scheduled a');
