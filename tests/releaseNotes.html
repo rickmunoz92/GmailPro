@@ -9,6 +9,7 @@
     let now = '2026-11-18T06:59:59Z';
     window.Date = class extends RealDate {
       constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return new RealDate(now).getTime(); }
     };
     let nextCheck;
     window.setTimeout = (run, delay) => { nextCheck = { run, delay }; return 1; };
@@ -42,14 +43,32 @@
   <script>
     const keepPending = new URLSearchParams(location.search).has('pending');
     const testSubmission = new URLSearchParams(location.search).has('submission');
-    if (testSubmission) now = '2026-11-19T16:24:36Z';
+    const testStore = new URLSearchParams(location.search).has('store');
+    let storeReply = { state: 'STAGED' };
+    let storeRead;
+    if (testStore) {
+      const entry = document.getElementById('submitted');
+      entry.id = 'v1.0.13';
+      const meta = entry.querySelector('.release-meta');
+      meta.innerHTML = '<a href="#v1.0.13">1.0.13</a> <span data-store-status>Submitted for review</span> <time data-review-submitted datetime="2026-11-18T16:24:37Z">November 18</time>';
+      now = '2026-11-19T15:00:00Z';
+      window.fetch = async url => {
+        if (url !== '/api/store-status') throw new Error('Unexpected status endpoint');
+        if (!storeReply) return { ok: false };
+        return { ok: true, json: () => {
+          const response = { checkedAt: now, versions: { '1.0.13': { ...storeReply, observedAt: now } } };
+          storeRead?.();
+          return response;
+        } };
+      };
+    } else if (testSubmission) now = '2026-11-19T16:24:36Z';
     else document.getElementById('submitted').remove();
     if (!keepPending) {
       document.getElementById('pending').remove();
       document.getElementById('invalid').remove();
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const group = name => document.querySelector(`[aria-labelledby="${name}-releases"]`);
       const ids = name => [...group(name).querySelector('.release-list').children].map(note => note.id).join(',');
       const results = document.getElementById('results');
@@ -57,6 +76,32 @@
       const pending = keepPending ? ',pending,invalid' : '';
 
       try {
+        if (testStore) {
+          const entry = document.getElementById('v1.0.13');
+          const label = entry.querySelector('[data-store-status]');
+          const link = entry.querySelector('a');
+          link.focus();
+          await Promise.resolve();
+          await Promise.resolve();
+          assert(label.textContent === 'Approval confirmed' && ids('upcoming') === 'v1.0.13', 'Google approval updates the note without marking it published');
+          now = '2026-11-19T15:05:00Z';
+          storeReply = undefined;
+          nextCheck.run();
+          await Promise.resolve();
+          assert(label.textContent === 'Approval confirmed', 'An unavailable status check retains the confirmed approval');
+          now = '2026-11-19T15:10:00Z';
+          storeReply = { state: 'PUBLISHED' };
+          const synced = new Promise(resolve => { storeRead = resolve; });
+          nextCheck.run();
+          await synced;
+          await Promise.resolve();
+          assert(label.textContent === 'Publication confirmed' && group('upcoming').hidden &&
+            ids('store') === 'v1.0.13,next,scheduled,previous,past', 'Google publication moves the exact note into Store history immediately');
+          assert(document.activeElement === link && !nextCheck, 'The move preserves focus and stops polling');
+          results.textContent = 'PASS Google Store status';
+          results.dataset.failures = '0';
+          return;
+        }
         if (testSubmission) {
           const link = document.querySelector('#submitted a');
           link.focus();

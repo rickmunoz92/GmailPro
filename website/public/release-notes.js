@@ -9,10 +9,23 @@
   const releaseDay = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit'
   });
+  const displayDay = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Denver', year: 'numeric', month: 'long', day: 'numeric'
+  });
   const reviewWindow = 24 * 60 * 60 * 1000;
   const notes = [...upcoming.children, ...released.children].map(entry => ({
-    entry, ...readTiming(entry)
+    entry, ...readTiming(entry), statusLabel: entry.querySelector('[data-store-status]')
   }));
+  const tracked = notes.filter(note => note.statusLabel && note.reviewUntil && /^v\d+(\.\d+){0,3}$/.test(note.entry.id));
+  const labels = {
+    STAGED: 'Approval confirmed',
+    PUBLISHED: 'Publication confirmed',
+    REJECTED: 'Review declined',
+    CANCELLED: 'Submission canceled',
+    INACTIVE: 'Review no longer active'
+  };
+  let lastChecked = '';
+  let nextStatusRead = 0;
   let timer;
 
   function readTiming(entry) {
@@ -21,7 +34,7 @@
     if (time?.hasAttribute('data-review-submitted') && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(date)) {
       const submitted = Date.parse(date);
       if (Number.isFinite(submitted) && new Date(submitted).toISOString() === date.replace('Z', '.000Z')) {
-        return { date, reviewUntil: submitted + reviewWindow };
+        return { date, time, submissionLabel: time.textContent, reviewUntil: submitted + reviewWindow };
       }
     }
     // Reject dates that JavaScript rolls into a different month.
@@ -47,7 +60,9 @@
     const waiting = [], history = [], undated = [];
     let delay = Infinity;
     for (const note of notes) {
-      if (!note.date) {
+      if (note.finished) {
+        history.push(note);
+      } else if (!note.date) {
         undated.push(note);
       } else {
         const remaining = note.reviewUntil === undefined
@@ -63,14 +78,48 @@
     }
     const focused = document.activeElement;
     placeNotes(upcoming, [...waiting.sort((a, b) => a.date.localeCompare(b.date)), ...undated]);
-    placeNotes(released, history.sort((a, b) => b.date.localeCompare(a.date)));
+    placeNotes(released, history.sort((a, b) => (b.publishedAt ?? b.date).localeCompare(a.publishedAt ?? a.date)));
     const hideUpcoming = upcoming.childElementCount === 0;
     if (upcomingSection.hidden !== hideUpcoming) upcomingSection.hidden = hideUpcoming;
     if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
-    if (Number.isFinite(delay) && !document.hidden) timer = setTimeout(update, delay);
+    if (!document.hidden) {
+      if (tracked.some(note => !note.finished)) delay = Math.min(delay, Math.max(1, nextStatusRead - now.getTime()));
+      if (Number.isFinite(delay)) timer = setTimeout(onVisible, delay);
+    }
   }
 
-  update();
-  document.addEventListener('visibilitychange', update);
-  window.addEventListener('pageshow', update);
+  async function refreshStoreStatus() {
+    if (!tracked.length || document.hidden || Date.now() < nextStatusRead) return;
+    nextStatusRead = Date.now() + 5 * 60 * 1000;
+    try {
+      const response = await fetch('/api/store-status', { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) return;
+      const snapshot = await response.json();
+      if (typeof snapshot.checkedAt !== 'string' || snapshot.checkedAt <= lastChecked ||
+          !Number.isFinite(Date.parse(snapshot.checkedAt))) return;
+      lastChecked = snapshot.checkedAt;
+      for (const note of tracked) {
+        const status = snapshot.versions?.[note.entry.id.slice(1)];
+        if (!status || !Number.isFinite(Date.parse(status.observedAt))) continue;
+        const label = Object.hasOwn(labels, status.state) ? labels[status.state] : null;
+        if (!label && status.state !== 'PENDING_REVIEW') continue;
+        if (note.publishedAt && status.state !== 'PUBLISHED') continue;
+        note.finished = status.state !== 'PENDING_REVIEW' && status.state !== 'STAGED';
+        if (status.state === 'PUBLISHED') note.publishedAt = status.observedAt;
+        note.statusLabel.textContent = label ?? 'Submitted for review';
+        note.time.dateTime = label ? status.observedAt : note.date;
+        note.time.textContent = label ? displayDay.format(new Date(status.observedAt)) : note.submissionLabel;
+      }
+      update();
+    } catch { /* Use the last confirmed status and static submission dates. */ }
+  }
+
+  function onVisible() {
+    refreshStoreStatus();
+    update();
+  }
+
+  onVisible();
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', onVisible);
 })();
