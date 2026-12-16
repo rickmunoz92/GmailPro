@@ -407,7 +407,7 @@
     assert(JSON.stringify(textStyle()) === readText && css(node).backgroundColor === bg, "read/unread typography and background match");
     node.classList.remove("zE"); assert(dot(node).content === "none", "read clears dot synchronously");
   });
-  for (const width of [320,380,560,1200]) await test(`regular conversation count remains visible in Apple Mail Mode at ${width}px`, () => {
+  for (const width of [320,380,560,1200]) await test(`regular conversation count remains visible in Gmail Pro Mode at ${width}px`, () => {
     workspace.style.width = `${width}px`;
     const node = row({sender:'Long participant '.repeat(12),count:400,unread:true});
     for (const theme of ['light','dark']) {
@@ -465,7 +465,7 @@
     selected.classList.remove("nY");
     node.classList.remove("aps"); assert(dot(node).visibility === "visible" && css(node).backgroundColor === token("--gp-bg-primary"), "deselect restores unread");
     assert(css(node.querySelector('.xW > span')).color === 'rgb(156, 158, 160)', 'exact date gray in both themes');
-    assert(node.querySelector('.xW > span').hasAttribute('data-gmail-pro-date'), 'Apple Mail mode formats date');
+    assert(node.querySelector('.xW > span').hasAttribute('data-gmail-pro-date'), 'Gmail Pro Mode formats date');
     node.querySelector('[role="checkbox"]').setAttribute('aria-checked', 'true');
     assert(css(badge).backgroundColor === labelBackground && css(labelText).color === labelForeground, "checked label keeps native background and text colors");
     assert(css(node.querySelector('.xW > span')).color === token('--gp-accent-contrast'), 'checked date uses accent contrast');
@@ -641,7 +641,7 @@
     a.classList.add("aps");
     assert(getComputedStyle(gutter, "::before").display === "none", "selected row also has no focus bar");
     feature.stop();
-    assert(getComputedStyle(gutter, "::before").display === "block", "native gutter marker restores outside Apple Mail Mode");
+    assert(getComputedStyle(gutter, "::before").display === "block", "native gutter marker restores outside Gmail Pro Mode");
   });
   await test("checkbox multiselect and native handlers remain functional", () => {
     const node = row(); const box = node.querySelector('[role="checkbox"]'); let clicks = 0;

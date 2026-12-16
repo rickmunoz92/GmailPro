@@ -37,22 +37,44 @@
     assert(!byId('consent-form').hidden && form.hidden && byId('settings-fields').disabled, 'features paused');
     assert(!store.agreement.accepted && !byId('accept-terms').disabled, 'agreement requires clicking the enabled button');
     assert(byId('consent-acknowledgment').textContent.includes('adult of legal contracting age'), 'adult or guardian attestation stays beside the button');
+    const consent = byId('consent-form');
+    for (const key of ['termsURL', 'privacyURL']) {
+      assert(consent.querySelector(`[data-legal-link="${key}"]`).href === GmailProLegal[key], 'versioned ' + key);
+    }
+    const button = byId('accept-terms');
     for (const mode of ['light', 'dark']) {
       document.documentElement.dataset.gpTheme = mode;
-      const button = byId('accept-terms');
-      for (const [accent, expected] of [['green', 'rgb(40, 123, 70)'], ['purple', 'rgb(128, 80, 189)']]) {
+      for (const accent of ['blue', 'green', 'purple', 'yellow']) {
         document.documentElement.dataset.gpAccent = accent;
-        assert(getComputedStyle(button).backgroundColor === expected, 'enabled consent button uses the active accent');
+        assert(getComputedStyle(button).backgroundColor === 'rgb(8, 100, 217)', 'agreement stays blue across themes');
       }
       button.disabled = true;
-      assert(getComputedStyle(button).backgroundColor !== 'rgb(128, 80, 189)', 'disabled consent button uses the inactive surface');
+      assert(getComputedStyle(button).backgroundColor === 'rgb(189, 216, 255)', 'unavailable button stays a distinct pale blue');
       button.disabled = false;
     }
-    store.failConsentWrite = true; byId('consent-form').requestSubmit(); await settle();
-    assert(form.hidden && byId('consent-status').textContent.includes('Could not save'), 'failed save stays paused');
-    store.failConsentWrite = false; byId('consent-form').requestSubmit(); await settle();
-    assert(byId('consent-form').hidden && !form.hidden && !byId('withdraw-consent').hidden, 'agreement saved before settings shown');
-    assert(byId('consent-form').querySelector('[data-legal-link="termsURL"]').href === GmailProLegal.termsURL, 'versioned terms linked');
+    byId('decline-consent').click();
+    consent.requestSubmit(); await settle();
+    assert(consent.hidden && form.hidden && !store.agreement.accepted && !store.opened.length, 'decline leaves Gmail paused');
+    store.failConsentRead = true;
+    byId('review-consent').click(); await settle();
+    assert(consent.hidden && form.hidden && button.disabled && !store.opened.length, 'failed read offers retry without enabling');
+    store.failConsentRead = false;
+    byId('review-consent').click(); await settle();
+    assert(!consent.hidden && !store.agreement.accepted, 'review does not accept');
+  });
+  await test("only confirmed agreement opens Gmail once, before settings", async () => {
+    const consent = byId('consent-form');
+    for (const failure of ['failConsentWrite', 'unconfirmed']) {
+      store[failure] = true; consent.requestSubmit(); await settle();
+      assert(form.hidden && !store.opened.length && byId('consent-status').textContent.includes('Could not save'), failure + ' stays paused');
+      store[failure] = false;
+    }
+    consent.requestSubmit(); consent.requestSubmit(); await settle();
+    assert(store.opened.length === 1 && store.opened[0].url === 'https://mail.google.com/mail/' &&
+      store.opened[0].accepted && store.opened[0].settingsHidden, 'one Gmail tab after the save');
+    assert(consent.hidden && !form.hidden && !byId('withdraw-consent').hidden, 'settings available if popup stays open');
+    store.consentChanged(); await settle();
+    assert(store.opened.length === 1, 'passive consent updates never navigate');
   });
   await test("initial storage error offers retry without enabling settings", async () => {
     assert(byId("settings-fields").disabled && !byId("retry-button").hidden, "retry state visible");
@@ -347,6 +369,12 @@
     assert(byId('consent-status').textContent.includes('Free access requires no payment'), 'billing distinction explained');
     assert(document.querySelector('footer a[href$="/support"]'), 'support remains accessible');
     assert(document.querySelector('.subscription-card'), 'billing remains accessible');
+  });
+  await test("navigation failure keeps consent, settings and a direct Gmail link", async () => {
+    store.failOpen = true;
+    byId('consent-form').requestSubmit(); await settle();
+    assert(store.agreement.accepted && !form.hidden && !byId('withdraw-consent').hidden, 'saved agreement preserved');
+    assert(byId('consent-status').querySelector('a')?.href === 'https://mail.google.com/mail/', 'manual fallback');
   });
   await test("popup exit releases its storage subscription", async () => {
     window.dispatchEvent(new Event("pagehide"));

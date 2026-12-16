@@ -79,7 +79,7 @@ macOS keyboard input was tested separately, as described below.
 - Compose: a new unsent test composition was focused. Command plus/reset left the
   editor at CSS zoom 1 and its HTML length and inline styles unchanged. Existing
   Gmail/Chrome handling was left alone. Only this test draft was discarded.
-- Auto BCC, Newest Email First, Apple Mail-style Message List and Custom Label Order
+- Auto BCC, Newest Email First, Two-line message list and Custom Label Order
   were enabled during live checks; their complete synthetic suites passed too.
 - No warning/error console entries were captured during the live check.
 - Feature left enabled, message level 100%, browser zoom 100%, original right-hand

@@ -8,7 +8,7 @@
   // Accessible names are localized; unknown layouts/locales fail closed.
   // Message-list layout hooks are documented in content/messageList.css.
   // messageList.js repeats its structural gate for local timestamp formatting.
-  // Apple Mail Mode chrome/state hooks live in appleMail.css; appearance.js
+  // Gmail Pro Mode chrome/state hooks live in appleMail.css; appearance.js
   // repeats the structural row gate solely for modifier-click selection.
   // .zE = native unread, .aps = open split-pane row, .TO.nZ = current mailbox.
   app.selectors = Object.freeze({

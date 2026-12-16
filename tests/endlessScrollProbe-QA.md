@@ -31,7 +31,7 @@ senders, or identifiers are written to logs, storage, or this report.
 
 ## Live observations
 
-Environment: installed Gmail Pro 0.9.47, desktop Gmail in Chrome, Apple Mail Mode,
+Environment: installed Gmail Pro 0.9.47, desktop Gmail in Chrome, Gmail Pro Mode,
 right reading pane, a dedicated browser tab without an active composer. Existing
 user Gmail tabs were not refreshed or navigated. No mail-changing action was
 performed, and the probe tabs were stopped and closed after each attempt.

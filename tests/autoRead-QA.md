@@ -71,7 +71,7 @@ Validation on October 1, 2026:
   body time, nested/staged loading, ignored gestures, late/disabled/ambiguous
   controls, delayed confirmation, quick switching, cancellation, bounded retry
   expiry, manual unread restoration, reopening, bulk selection, and cleanup.
-- **57/57** Apple Mail appearance checks passed, including white selected
+- **57/57** Gmail Pro Mode appearance checks passed, including white selected
   unread dots across both themes/eight accents, disappearance after native read,
   and restoration after native unread. Existing reading-pane checks: **31/31**.
 - Manifest/resource/permission/syntax validation and **33/33** Node checks passed.
@@ -110,8 +110,7 @@ Unknown markup or a missing Close control falls back to Gmail's notification.
   Gmail cleared the read acknowledgement and moved its notification region
   back offscreen through the native Close action. The reminder ended read.
 
-An ordinary primary click on an unread split-pane conversation in Apple Mail
-Mode starts a 300ms timer after the matching message body is visible.
+An ordinary primary click on an unread split-pane conversation in Gmail Pro Mode starts a 300ms timer after the matching message body is visible.
 The existing reading-pane controller owns the timer and uses the shared
 conversation discovery. Both native thread IDs and the native `.aps`/`.zE`
 states must match again at activation. Only one visible, enabled **Mark as read**
@@ -153,7 +152,7 @@ immediately, Gmail can read messages before this extension's delay; choose
 **Never** in Gmail's reading-pane settings to make the extension's 300ms dwell
 the sole automatic trigger. Other native delays can still read a message later
 after the extension cancels. Full-conversation navigation and unsupported
-layouts retain Gmail's behavior. Disabling Apple Mail Mode also disables this
+layouts retain Gmail's behavior. Disabling Gmail Pro Mode also disables this
 extension's automatic-read action; restore a native delay if desired.
 
 ## Verification — September 21, 2026

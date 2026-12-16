@@ -1,6 +1,6 @@
 # Mark read when archiving
 
-In Apple Mail Mode, ordinary Archive toolbar and row-hover gestures, keyboard
+In Gmail Pro Mode, ordinary Archive toolbar and row-hover gestures, keyboard
 activation of those controls, and Gmail Pro’s ⌘⇧A mark the identified conversation
 or selected rows read before archiving. Already-read targets archive normally.
 Gmail’s native E shortcut and Send & archive are unchanged. Unrecognized layouts

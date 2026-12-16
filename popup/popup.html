@@ -24,23 +24,40 @@
       <header class="brand">
         <img class="brand-mark" src="../icons/icon128.png" width="44" height="44" alt="">
         <div>
-          <div class="brand-heading"><h1>Gmail <span>Pro</span></h1><span class="edition">LOCAL FIRST</span></div>
+          <div class="brand-heading"><h1><span class="welcome">Welcome to </span>Gmail <span>Pro</span></h1><span class="edition">LOCAL FIRST</span></div>
           <p class="tagline">Power-user enhancements for Gmail</p>
+          <p class="welcome">Start with a two-line inbox and newest replies first. If you have saved preferences, Gmail Pro keeps them.</p>
         </div>
       </header>
 
       <section class="feature-card consent-card" aria-labelledby="consent-title">
-        <span class="eyebrow">BEFORE YOU ENABLE GMAIL PRO</span>
-        <h2 id="consent-title">Your mail. Your choice.</h2>
-        <form id="consent-form">
-          <p class="feature-description">Gmail Pro reads Gmail page content locally, including messages, senders, recipients, account addresses, labels and read status, to run the tools you enable. Label cleanup reminders are coming soon and disabled in this release. This release does not connect to the Gmail API for reminder checks. Mail data is not sent to our billing service.</p>
-          <p class="field-hint">Settings include your BCC addresses, label names and Gmail account addresses. They can sync through Google Chrome Sync. The free release does not make automatic subscription checks. Optional management of an existing purchase sends its license to our service and Stripe. <a data-legal-link="privacyURL" href="https://gmail-pro.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Read the Privacy Policy</a>.</p>
-          <p class="field-hint">Shortcuts can send, archive or delete mail. Label and reading-layout changes can persist in Gmail. Auto BCC starts off. If enabled, the saved BCC addresses can apply across Gmail accounts and synced browsers. Verify recipients and permissions before sending.</p>
-          <p class="field-hint" id="consent-acknowledgment">By choosing <strong>Agree and enable Gmail Pro</strong>, I confirm that I am an adult of legal contracting age accepting for myself or a parent or legal guardian accepting for a child age 13 or older. I agree to the <a data-legal-link="termsURL" href="https://gmail-pro.netlify.app/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, acknowledge the <a data-legal-link="privacyURL" href="https://gmail-pro.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, and authorize the data handling described above.</p>
-          <button id="accept-terms" type="submit" aria-describedby="consent-acknowledgment" disabled>Agree and enable Gmail Pro</button>
-          <p class="field-hint">Rick Munoz, Colorado, USA, operates this independent extension. Agreement does not start a subscription. If you decline, leave features paused or uninstall.</p>
+        <h2 id="consent-title" tabindex="-1">Your agreement</h2>
+        <form id="consent-form" hidden>
+          <div class="disclosures">
+            <h3>Gmail access</h3>
+            <p>Gmail Pro reads messages, senders, recipients, account addresses, labels and read status on the Gmail page. It processes this data locally to run your tools. No mail data goes to our billing service.</p>
+            <p>Label cleanup reminders are disabled in this release. There are no Gmail API checks for reminders.</p>
+            <h3>Mail actions</h3>
+            <p>Shortcuts can send, archive or delete mail. Label and reading layout changes can persist in Gmail.</p>
+            <h3>Chrome Sync and Auto BCC</h3>
+            <p>Chrome Sync can share your settings across browsers, including BCC addresses, label names and Gmail account addresses. Auto BCC is off by default. If enabled, saved recipients can apply across Gmail accounts and synced browsers. Check recipients and permissions before sending.</p>
+            <h3>Free access</h3>
+            <p>Enabling Gmail Pro won’t start a subscription. This free release skips automatic subscription checks. If you manage a previous purchase, Gmail Pro sends its license to our service and Stripe.</p>
+          </div>
+          <div class="agreement">
+            <h3>Your agreement</h3>
+            <div id="consent-acknowledgment">
+              <p>By choosing <strong>Agree and enable Gmail Pro</strong>, I confirm that I am an adult of legal contracting age. I accept for myself or, as a parent or legal guardian, for a child age 13 or older.</p>
+              <p>I agree to the <a data-legal-link="termsURL" href="https://gmail-pro.netlify.app/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, acknowledge the <a data-legal-link="privacyURL" href="https://gmail-pro.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and authorize the data handling described here.</p>
+            </div>
+            <button id="accept-terms" type="submit" aria-describedby="consent-acknowledgment consent-next" disabled>Agree and enable Gmail Pro</button>
+            <button id="decline-consent" type="button" disabled>Decline and stay paused</button>
+            <p id="consent-next">Gmail Pro stays paused until you agree. Then Gmail opens automatically. To change settings or withdraw consent later, choose <strong>Gmail Pro</strong> from Chrome’s Extensions menu.</p>
+            <p class="operator">An independent extension by Rick Munoz in Colorado, USA.</p>
+          </div>
         </form>
-        <p id="consent-status" class="field-hint" role="status">Checking your agreement…</p>
+        <p id="consent-status" role="status">Checking your agreement…</p>
+        <button id="review-consent" type="button" hidden>Review agreement</button>
         <button id="withdraw-consent" type="button" class="quiet-button" hidden>Pause Gmail Pro and withdraw consent</button>
       </section>
 
@@ -69,7 +86,7 @@
 
           <section class="feature-card appearance-card" aria-labelledby="appearance-title">
             <div class="feature-heading">
-              <div class="feature-copy"><span class="eyebrow">APPEARANCE</span><h2 id="appearance-title">Apple Mail Mode</h2></div>
+              <div class="feature-copy"><span class="eyebrow">APPEARANCE</span><h2 id="appearance-title">Gmail Pro Mode</h2></div>
               <label class="switch">
                 <input id="apple-mail-mode" type="checkbox" role="switch" aria-labelledby="appearance-title" aria-describedby="appearance-description">
                 <span class="switch-track" aria-hidden="true"></span>
@@ -86,7 +103,7 @@
               <label class="switch"><input id="auto-paging" type="checkbox" role="switch" aria-labelledby="auto-paging-title" aria-describedby="auto-paging-description"><span class="switch-track" aria-hidden="true"></span></label>
             </div>
             <p class="feature-description" id="auto-paging-description">At either end of the list, keep scrolling until the indicator fills, or click Next/Previous page. Stop scrolling to stay and read. Each page replaces the current one; Gmail’s page arrows remain available.</p>
-            <p class="field-hint">Requires Apple Mail Mode with the reading pane on the right. Pauses during selection or editing. Save preferences to apply.</p>
+            <p class="field-hint">Requires Gmail Pro Mode with the reading pane on the right. Pauses during selection or editing. Save preferences to apply.</p>
           </section>
           <section class="feature-card" aria-labelledby="label-cleanup-title">
             <div class="feature-copy"><span class="eyebrow">LABELS</span><h2 id="label-cleanup-title">Label cleanup reminders</h2></div>
@@ -118,7 +135,7 @@
             <div class="appearance-setting"><label for="delete-shortcut">Delete — Move to Trash</label><label class="switch"><input id="delete-shortcut" type="checkbox" role="switch" aria-label="Delete key to move threads to Trash" aria-describedby="delete-shortcut-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
             <p class="field-hint" id="delete-shortcut-hint">Moves selected threads or the open thread to Trash. Both Mac delete keys work without modifiers; Gmail’s Undo stays available. While typing, Delete still edits text.</p>
             <div class="appearance-setting"><label for="read-shortcut">⌘⇧U — Toggle read/unread</label><label class="switch"><input id="read-shortcut" type="checkbox" role="switch" aria-label="Command Shift U to toggle read or unread" aria-describedby="read-shortcut-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
-            <p class="field-hint" id="read-shortcut-hint">Marks read threads unread and unread threads read. In Apple Mail Mode, the open reading-pane message stays selected.</p>
+            <p class="field-hint" id="read-shortcut-hint">Marks read threads unread and unread threads read. In Gmail Pro Mode, the open reading-pane message stays selected.</p>
             <div class="appearance-setting"><label for="expand-shortcut">⌘⇧O — Expand/collapse all</label><label class="switch"><input id="expand-shortcut" type="checkbox" role="switch" aria-label="Command Shift O to expand or collapse all messages" aria-describedby="expand-shortcut-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
             <p class="field-hint" id="expand-shortcut-hint">Toggles all messages in the open thread using Gmail’s Expand all or Collapse all button. Opening a thread keeps Gmail’s normal default.</p>
             <div class="appearance-setting"><label for="send-shortcut">⌘⇧D — Send</label><label class="switch"><input id="send-shortcut" type="checkbox" role="switch" aria-label="Command Shift D to send" aria-describedby="send-shortcut-hint"><span class="switch-track" aria-hidden="true"></span></label></div>
@@ -178,13 +195,13 @@
           </section>
           <section class="feature-card" aria-labelledby="message-list-title">
             <div class="feature-heading">
-              <div class="feature-copy"><span class="eyebrow">MESSAGE LIST</span><h2 id="message-list-title">Apple Mail-style message list</h2></div>
+              <div class="feature-copy"><span class="eyebrow">MESSAGE LIST</span><h2 id="message-list-title">Two-line message list</h2></div>
               <label class="switch">
                 <input id="apple-mail-list" type="checkbox" role="switch" aria-labelledby="message-list-title" aria-describedby="message-list-description">
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
-            <p class="feature-description" id="message-list-description">Keep the two-line layout when Apple Mail Mode is off. Apple Mail Mode includes this layout automatically.</p>
+            <p class="feature-description" id="message-list-description">Keep the two-line layout when Gmail Pro Mode is off. Gmail Pro Mode includes this layout automatically.</p>
           </section>
           <section class="feature-card" aria-labelledby="label-order-title">
             <div class="feature-heading">

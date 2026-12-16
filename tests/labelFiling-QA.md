@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Apple Mail Mode enables ordinary primary clicks and Enter/Space on validated
+Gmail Pro Mode enables ordinary primary clicks and Enter/Space on validated
 custom-label badges in Inbox conversation rows, including native `/pN` pages
 and floating-draft `?compose=...` URL parameters. Mailbox eligibility uses the
 hash path; in-flight cancellation continues to compare the full hash.
@@ -136,7 +136,7 @@ Gmail tab. Screenshot artifacts are kept outside the repository.
 ## Open-draft route regression — October 1, 2026
 
 Read-only inspection of the current Gmail tab found an Inbox hash with a native
-`?compose=...` suffix. Apple Mail Mode was active, all seven conversation rows
+`?compose=...` suffix. Gmail Pro Mode was active, all seven conversation rows
 were validated, and three native label wrappers were present, but none had a
 filing action. The strict Inbox route matcher rejected the draft parameter and
 let the native conversation click run. No real messages or drafts were changed.

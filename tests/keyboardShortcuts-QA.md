@@ -104,7 +104,7 @@ and companion events cannot toggle a message twice, and extra modifiers remain
 native. The independent `readShortcutEnabled` preference defaults on and uses
 the existing settings owner and popup.
 
-In Apple Mail Mode the ordinary native click reaches the existing reading-pane
+In Gmail Pro Mode the ordinary native click reaches the existing reading-pane
 controller, so marking unread keeps the conversation open without restarting
 auto-read. A later shortcut press marks it read immediately; leaving and opening
 it again retains the existing 300ms dwell behavior.
@@ -144,7 +144,7 @@ restored its original text without activating mailbox Undo. The app was returned
 Gmail after local fixture checks.
 
 Current release checks: **187 passed** — settings/lifecycle 28, keyboard shortcuts 56,
-popup 16, Apple Mail appearance 54, and floating composer 33. Shortcut coverage includes
+popup 16, Gmail Pro Mode appearance 54, and floating composer 33. Shortcut coverage includes
 single/bulk restoration, successive notifications, expiration, lookalikes, excluded
 focus, modifiers/IME, repeat/release behavior, sync preferences, navigation, and teardown.
 Other suite results below were recorded for v0.9.17, not rerun for this change.
@@ -214,7 +214,7 @@ browser fixtures at `http://127.0.0.1:8765/tests/`.
 | Auto BCC | 32/32 |
 | Message zoom | 16/16 |
 | Message list / right-aligned labels | 20/20 |
-| Apple Mail appearance | 54/54 |
+| Gmail Pro Mode appearance | 54/54 |
 | Reading pane | 30/30 |
 | Thread ordering | 42/42 |
 | Label ordering | 14/14 |

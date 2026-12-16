@@ -53,7 +53,7 @@ consistent singular/plural thread wording.
   startup 4, archive/read 23, popup 26, and focused caption/count cases 11.
   The startup fixture now accounts for disabled reminders. Final diff checks passed.
   The canonical unpacked extension was reloaded as 1.0.10; live Gmail showed
-  `Inbox • 6 threads`, Apple Mail Mode active and no new extension warnings/errors.
+  `Inbox • 6 threads`, Gmail Pro Mode active and no new extension warnings/errors.
   Real mail was not archived or sent during verification; Store-installed runtime
   behavior remains unverified.
 - ZIP: `dist/Gmail-Pro-1.0.10.zip`, **49 production files**. SHA-256:

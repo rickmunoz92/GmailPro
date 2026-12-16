@@ -220,7 +220,7 @@
   function filingNative(target, checkbox = false, guard) {
     filingGesture = true;
     try {
-      // Apple Mail Mode hides native checkboxes. Gmail's existing selection
+      // Gmail Pro Mode hides native checkboxes. Gmail's existing selection
       // bridge uses .click() on them; toolbar actions require all mouse phases.
       if (checkbox) { target.click(); return true; }
       return nativeGesture(target, guard);

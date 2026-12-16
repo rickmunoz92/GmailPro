@@ -1,4 +1,4 @@
-/* Apple Mail Mode selector contract — desktop Gmail, inspected 2026-09-18.
+/* Gmail Pro Mode selector contract — desktop Gmail, inspected 2026-09-18.
    CSS owns this map; gmailSelectors.js deliberately does not duplicate it.
    Native states: .zE unread; .aps open in split pane; checkbox aria-checked
    multi-select; .TO.nZ selected mailbox. .btb is keyboard focus, NOT selection.

@@ -24,7 +24,7 @@ There is no production instrumentation or mailbox-content recording.
 
 - `node scripts/validate.cjs`: resource/syntax/permission checks and **51/51**
   repository tests passed; `git diff --check` passed.
-- Label ordering with dark Apple Mail appearance: **57/57** passed. Three
+- Label ordering with dark Gmail Pro Mode appearance: **57/57** passed. Three
   synthetic pickups across 300 hidden labels caused **zero reveal/restore
   writes**; rows and their links had zero geometry and could not take focus.
   Existing transient-feedback instrumentation reported **zero full scans,
@@ -32,7 +32,7 @@ There is no production instrumentation or mailbox-content recording.
   changes and cleanup regressions also passed.
 - Header/sidebar: **128/128** passed, including More/Less, native hidden-link
   geometry and system-mailbox measurement without reveal writes.
-- Apple Mail appearance: **81/81**; label reminders: **13/13**;
+- Gmail Pro Mode appearance: **81/81**; label reminders: **13/13**;
   badge filing: **97/97**; reading pane: **58/58** passed.
 
 ### Live work inbox and limits
@@ -74,7 +74,7 @@ startup writes, account isolation, unsupported menu kinds, and mismatched paths.
 
 - `node scripts/validate.cjs`: manifest/resource/syntax/permission checks and
   **47/47 settings/lifecycle tests** passed.
-- Label organization with Apple Mail appearance: **56/56** passed.
+- Label organization with Gmail Pro Mode appearance: **56/56** passed.
 - Label filing: **97/97** passed.
 - Header/sidebar: **126/127** passed in the 1280px in-app browser. The remaining
   fixed-width search check passed when isolated in desktop Chrome, where the

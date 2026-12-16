@@ -4,7 +4,7 @@
 
 The user chose automatic native page replacement instead of true endless scrolling.
 Gmail Pro 0.9.24 provides an independent `autoPagingEnabled` preference, default off,
-in the existing settings owner and popup. It requires Apple Mail Mode and a right
+in the existing settings owner and popup. It requires Gmail Pro Mode and a right
 reading pane. The user enabled and saved it in the installed extension.
 
 Arriving at either edge shows an owned floating prompt with Next/Previous page
@@ -72,7 +72,7 @@ longer applicable because retained rows and the custom continuous list were remo
 ## Original live verification — September 21, 2026 (0.9.22)
 
 Environment: Chrome 153.0.8010.48 on macOS, Gmail Pro 0.9.22, English desktop Gmail,
-Apple Mail Mode, reading pane on right. Dedicated `in:trash` search tab with 52
+Gmail Pro Mode, reading pane on right. Dedicated `in:trash` search tab with 52
 conversations and a native 50-conversation page size. No active composer in this tab.
 
 An initial run navigated successfully but left the loading notice until timeout.

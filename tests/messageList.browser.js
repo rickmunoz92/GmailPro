@@ -167,7 +167,7 @@
   });
   for (const [mode, options] of [
     ['message-list', {appleMailMessageListEnabled:true}],
-    ['Apple Mail', {appleMailModeEnabled:true}]
+    ['Gmail Pro Mode', {appleMailModeEnabled:true}]
   ]) await test(`${mode} keeps native senders before, during and after opening a conversation`, async () => {
     if (options.appleMailModeEnabled) document.documentElement.classList.add('gmail-pro-apple-mail-mode');
     const node = row({participants:members,count:40,lastMessageId:'legacy-1',label:'Project',attachment:true});
@@ -372,7 +372,7 @@
   await test('either mode formats dates and disabling both reveals the latest native text', async () => {
     const node = row(); const date = node.querySelector('.xW > span');
     feature.start({appleMailModeEnabled:true});
-    assert(formatted(node) && !document.documentElement.classList.contains('gmail-pro-message-list'), 'Apple Mail alone formats without changing standalone preference');
+    assert(formatted(node) && !document.documentElement.classList.contains('gmail-pro-message-list'), 'Gmail Pro Mode alone formats without changing standalone preference');
     feature.update({appleMailMessageListEnabled:true}); feature.update({appleMailModeEnabled:false});
     assert(formatted(node), 'standalone stays active');
     date.firstElementChild.textContent = 'New Gmail text';

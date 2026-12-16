@@ -29,7 +29,7 @@ ZOOM THE MESSAGE, KEEP YOUR WORKSPACE
 Make an email easier to read with message-only zoom from 80% to 200%. Your toolbar and sidebar keep their size, and each new thread starts at 100%. Zoom shortcuts require macOS.
 
 ORGANIZE GMAIL YOUR WAY
-Reorder mailbox and top-level label shortcuts. Move sublabels to another parent or hide a sidebar branch in Gmail Pro. In Apple Mail Mode, click an existing custom-label badge in Inbox to mark the thread read and archive it, keeping its labels. Gmail’s Archive Undo stays available.
+Reorder mailbox and top-level label shortcuts. Move sublabels to another parent or hide a sidebar branch in Gmail Pro. In Gmail Pro Mode, click an existing custom-label badge in Inbox to mark the thread read and archive it, keeping its labels. Gmail’s Archive Undo stays available.
 
 COMING SOON: LABEL CLEANUP REMINDERS
 Label cleanup reminders are disabled in this release. No Google connection controls or Gmail API checks for reminders are available. Other Gmail Pro features work without connecting Google.
@@ -38,10 +38,10 @@ KEEP REPLIES AND ACTIONS IN REACH
 Open Reply, Reply All and Forward in Gmail’s floating composer. Keep supported message actions in the reading toolbar. Add individually configurable macOS shortcuts for common actions, and keep Gmail’s Undo Send notice visible with the header collapsed.
 
 QUICK SETTINGS, GEMINI AND THREAD PDFS
-In Apple Mail Mode, Quick Settings and Ask Gemini sit beside the header arrow where Gmail provides them. Full Settings respects your collapsed header preference, and Gemini fits beside the reading pane with a dark theme. On macOS, press Command-Shift-P to save an open conversation as a PDF.
+In Gmail Pro Mode, Quick Settings and Ask Gemini sit beside the header arrow where Gmail provides them. Full Settings respects your collapsed header preference, and Gemini fits beside the reading pane with a dark theme. On macOS, press Command-Shift-P to save an open conversation as a PDF.
 
 KEEP GOING THROUGH YOUR INBOX
-With Apple Mail Mode and the reading pane on the right, keep scrolling at the list edge to change Gmail pages automatically. See useful dates and times directly in the list, clearer To/CC/BCC lines, and click a sender or recipient name to copy an available email address.
+With Gmail Pro Mode and the reading pane on the right, keep scrolling at the list edge to change Gmail pages automatically. See useful dates and times directly in the list, clearer To/CC/BCC lines, and click a sender or recipient name to copy an available email address.
 
 MAKE IT FEEL LIKE YOURS
 Follow your system appearance or choose Light or Dark, with eight accent colors. Most tools start enabled. You can change individual features, and existing saved preferences are preserved.
@@ -63,7 +63,7 @@ Terms: https://gmail-pro.netlify.app/terms
 Privacy: https://gmail-pro.netlify.app/privacy
 
 REQUIREMENTS
-English desktop Gmail in Chrome 118 or newer, for personal and Google Workspace accounts. Keyboard shortcuts require macOS. Some features need Apple Mail Mode or Gmail’s native right reading pane. Gmail updates can require compatibility fixes. Gmail keeps control of messages, drafts, delivery, native actions and Undo windows.
+English desktop Gmail in Chrome 118 or newer, for personal and Google Workspace accounts. Keyboard shortcuts require macOS. Some features need Gmail Pro Mode or Gmail’s native right reading pane. Gmail updates can require compatibility fixes. Gmail keeps control of messages, drafts, delivery, native actions and Undo windows.
 
 Gmail Pro is operated by Rick Munoz, Colorado, USA. It is independent of Google and Apple and is not affiliated with or endorsed by either. Gmail is a trademark of Google LLC.
 
@@ -101,6 +101,9 @@ the extension ZIP.
 - **storage:** Save user-selected features, appearance, BCC and label preferences
   with Chrome Sync. Store earlier-purchase records and accepted legal versions/time locally
   with trusted-context access only. Free access makes no subscription check.
+- **scripting:** After consent, start the bundled Gmail Pro scripts and styles
+  in already-open Gmail inboxes on installation or update. This avoids reloading
+  a mailbox that may contain an unfinished draft.
 - **mail.google.com content access:** Apply the requested Gmail interface and
   workflow features to the top-level Gmail page, using its native controls.
 - **gmail-pro.netlify.app host access:** Manage an earlier purchase through Stripe
@@ -112,16 +115,17 @@ the extension ZIP.
 
 ## Reviewer notes template — private review field only
 
-No review license, payment details or subscription are needed for version 1.0.17.
+No review license, payment details or subscription are needed for version 1.0.18.
 Remove obsolete reviewer credentials from the private dashboard field.
 
-1. Install the uploaded ZIP through the store review flow, then open English
-   Gmail in Chrome. Use a review-owned inbox containing fictional messages.
-2. With Gmail already open, open Gmail Pro and read the first-use disclosure,
-   Terms version 2026-12-08.1 and Privacy Policy. Select Agree and enable Gmail
-   Pro to confirm eligibility and agreement in one action. Mail features stay
-   paused before agreement and can start in the open Gmail tab without reloading.
-   No license activation or payment is required.
+1. Use English Gmail with a review-owned inbox containing fictional messages.
+   Install the uploaded ZIP through the store review flow.
+2. In the welcome tab, review the disclosure, Terms version 2026-12-08.1 and
+   Privacy Policy version 2026-11-30.1. Choose Decline and stay paused to verify
+   that mail features remain off. Choose Review agreement, then Agree and enable
+   Gmail Pro to confirm eligibility and agreement in one action. The same tab
+   opens Gmail. Existing inboxes can activate without reloading. Access settings
+   later through Chrome’s Extensions menu → Gmail Pro.
 3. Most features start enabled; appearance starts at System with Blue accents.
    Switch Dark/Light and observe the inbox. Auto BCC remains off.
 4. On a fresh account, verify the native right reading pane starts at about 25/75 and both app rails are collapsed. Use the visible right-edge arrow to toggle the Workspace panel. Existing saved layout choices remain respected.

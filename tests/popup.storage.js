@@ -8,6 +8,10 @@
   const runtimeListeners = new Set();
   state.agreement = { accepted: false };
   state.failConsentWrite = false;
+  state.opened = [];
+  state.consentChanged = () => {
+    for (const listener of runtimeListeners) listener({ type: 'gmail-pro-consent-changed' });
+  };
   state.reminders = { configured: false, connected: false, results: [], pending: 0 };
   state.reminderScans = 0;
   state.reminderActions = [];
@@ -49,11 +53,22 @@
       if (message.type === 'gmail-pro-billing' && message.action === 'details') return { ok: true, status: { active: false }, licenseKey: '', pending: false, salesEnabled: false };
       if (message.type !== 'gmail-pro-consent') throw new Error('Unexpected synthetic message');
       if (settingsSenderHasFragment) return { ok: false, error: 'Unauthorized request.' };
+      if (message.action === 'status' && state.failConsentRead) return { ok: false, error: 'Synthetic agreement read failure' };
       if (message.action === 'accept') {
         if (state.failConsentWrite) return { ok: false, error: 'Synthetic agreement save failure' };
+        if (state.unconfirmed) return { ok: true, status: { accepted: false } };
         state.agreement = { accepted: true, acceptedAt: Date.now() };
+        state.consentChanged();
+        await Promise.resolve();
       } else if (message.action === 'withdraw') state.agreement = { accepted: false };
       return { ok: true, status: { ...state.agreement, termsVersion: GmailProLegal.termsVersion, privacyVersion: GmailProLegal.privacyVersion } };
+    }
+  };
+  window.chrome.tabs = {
+    async getCurrent() { return undefined; },
+    async create({ url }) {
+      if (state.failOpen) throw new Error('Synthetic navigation failure');
+      state.opened.push({ url, accepted: state.agreement.accepted, settingsHidden: document.getElementById('settings-form').hidden });
     }
   };
   window.chrome.windows = {

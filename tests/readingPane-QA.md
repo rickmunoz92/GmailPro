@@ -82,12 +82,12 @@ extension-management actions, so the user performed the reloads and acceptance.
 
 - To, CC and BCC use consecutive lines, omitting absent fields. Long lists wrap
   within the header; Gmail's Details control stays available. Only direct native
-  label text changes, and disabling Apple Mail Mode restores original markup.
+  label text changes, and disabling Gmail Pro Mode restores original markup.
 - Sender and recipient names with valid native email metadata copy the exact
   address on click, Enter or Space. Copy feedback reports success or failure;
   body/compose lookalikes and names without addresses remain native. Addresses
   are neither logged nor persisted, and no extension permission was added.
-- Validation: repository checks 43/43; reading pane 41/41; Apple Mail appearance
+- Validation: repository checks 43/43; reading pane 41/41; Gmail Pro Mode appearance
   78/78; automatic read 70/70; header/reading-pane integration 5/5. Total 237.
   Coverage includes all four recipient combinations in light/dark themes,
   narrow wrapping, restoration, replacement/metadata changes, rejected writes,
@@ -137,7 +137,7 @@ Implementation: `feat: refine reading pane and add persistent message actions`.
   native synthetic Reply/Reply All/Forward draft creation with Auto BCC; narrow
   toolbar/resize fallback; body-mutation isolation; route replacement/Back/Forward
   notifications; and missing/restored More anchor.
-- Existing browser suites and Apple Mail appearance integrations are also run.
+- Existing browser suites and Gmail Pro Mode appearance integrations are also run.
   Final completed results and live validation are recorded below.
 
 Synthetic tests establish extension behavior, not Gmail's undocumented internals.
@@ -167,13 +167,13 @@ Manually verify after refreshing Gmail:
 5. Visit a label, search, Sent and Drafts; try browser Back/Forward, blank-area
    deselection, and a narrow window. Native bottom controls must remain available
    whenever the top replacement cannot be safely established.
-6. Turn Apple Mail Mode OFF and confirm Gmail's original reading/bottom controls.
+6. Turn Gmail Pro Mode OFF and confirm Gmail's original reading/bottom controls.
 
 
 ## Completed suite results
 
 Node 21/21; Auto BCC 27/27; Newest Email First 41/41; Message List 20/20;
-Label Order 14/14; Message Zoom 16/16; Apple Mail appearance 44/44; popup 14/14;
+Label Order 14/14; Message Zoom 16/16; Gmail Pro Mode appearance 44/44; popup 14/14;
 reading pane 27/27. The Auto BCC, Newest Email First, Label Order and Message Zoom
 suites also passed with `?appearance=1` (98 additional checks). Total: 322 checks.
 Real browser Enter/Space activation in the synthetic preview invoked the native

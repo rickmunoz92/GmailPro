@@ -1,4 +1,4 @@
-# Apple Mail-style Message List QA
+# Two-line message list QA
 
 ## Message drag pickup — November 10, 2026
 
@@ -19,7 +19,7 @@ drag thresholds, movement, dropping and label-click filing.
 | Check | Result |
 | --- | --- |
 | `node scripts/validate.cjs` | Manifest/assets/syntax/permissions and 47/47 checks passed |
-| Apple Mail appearance fixture | 81/81 passed, including selection, native drop feedback and direct scrollbar capture |
+| Gmail Pro Mode appearance fixture | 81/81 passed, including selection, native drop feedback and direct scrollbar capture |
 | Label ordering fixture, dark appearance | 54/54 passed, including 300-label cursor/feedback bursts, mixed structural batches and style-filter negative cases |
 | Header fixture, `case=document cursor` | 1/1 passed; cursor changes skip discovery, real layout changes still refresh |
 | Workspace fixture | 17/17 passed, including cursor and real-layout changes |
@@ -142,7 +142,7 @@ files match the workspace. The original loaded files are backed up at
 
 A temporary harness using the loaded folder's production files and current
 validator/fixtures also passes 37/37 Node tests, 47/47 message-list checks and
-61/61 Apple Mail checks. The loaded folder's older validator still rejects its
+61/61 Gmail Pro Mode checks. The loaded folder's older validator still rejects its
 existing background manifest entry; the current validator validates that entry.
 Manual extension Reload followed by a Gmail refresh is required to apply the
 removal in existing Gmail tabs. Live mailbox verification remains pending; no
@@ -210,10 +210,10 @@ by these September 18 results is superseded by the timestamp update below.
 
 ## Conversation timestamp update — September 21, 2026
 
-Both Apple Mail Mode and the standalone message-list preference now format the
+Both Gmail Pro Mode and the standalone message-list preference now format the
 full English timestamp supplied in Gmail's date tooltip. Today uses `Today, 1:31 PM`,
 yesterday uses `Yesterday, 1:31 PM`, and other dates use
-`Mon, 9/14/26, 1:31 PM`. Normal dates use exact `#9C9EA0`; native/Apple Mail
+`Mon, 9/14/26, 1:31 PM`. Normal dates use exact `#9C9EA0`; native/Gmail Pro Mode
 selected foregrounds remain unchanged. Local calendar comparisons handle midnight,
 year/month boundaries and daylight-saving changes. Unsupported formats stay native.
 
@@ -239,7 +239,7 @@ calendar boundaries, DST transition dates, future dates, invalid metadata, all
 preference combinations, reused/replaced rows, deeply staged main replacement,
 100-row mutation bursts, no idle feedback loops, latest-native-text restoration,
 and observer/timer cleanup. Full older-date strings pass 320/380/560/1200px list
-geometry checks; Apple Mail geometry and selected contrast pass both themes and
+geometry checks; Gmail Pro Mode geometry and selected contrast pass both themes and
 all eight accents. The accessible full date is retained; a screen reader was not
 used for certification.
 

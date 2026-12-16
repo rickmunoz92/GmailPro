@@ -8,27 +8,27 @@ browser using bundled HTML, CSS, and JavaScript. The current Chrome Web Store ca
 
 ## Features
 
-- **Apple Mail Mode:** a cleaner macOS-inspired Gmail interface, with dark/light/system
+- **Gmail Pro Mode:** a cleaner macOS-inspired Gmail interface, with dark/light/system
   themes, eight accent colors, unread dots, accent-selected conversations, and a
   neutral selected mailbox with accent text/icons. Gmail remains the mail engine.
 
 - **Native floating composer:** automatically open Reply, Reply All, and Forward in Gmail’s own floating composer.
 - **Undo Send:** Gmail’s native sent notice stays visible at the bottom left,
-  including with the header collapsed. In Apple Mail Mode it follows your theme
+  including with the header collapsed. In Gmail Pro Mode it follows your theme
   and accent, with a clear Undo button and a thin elapsed-time line spanning the
   full width along the top.
   The line fills left to right over the currently verified five-second period;
   its duration must be updated if you change Gmail's Undo Send setting.
   Gmail owns cancellation and its saved
   Undo Send window; View message and Close keep their native behavior.
-- **Read immediately on opening:** in Apple Mail Mode, the displayed reading-pane
+- **Read immediately on opening:** in Gmail Pro Mode, the displayed reading-pane
   conversation is marked read when opened by a click, arrow navigation, or Gmail's
   automatic advance after Archive/Delete.
-- **One-click label filing:** in Apple Mail Mode, click a custom-label badge in
+- **One-click label filing:** in Gmail Pro Mode, click a custom-label badge in
   an Inbox conversation row to mark the conversation read and archive it. You
   stay in Inbox, all existing labels remain, and Gmail supplies Archive Undo.
   Enter or Space works on a focused badge. Clear checked conversations first.
-- **Mark read when archiving:** in Apple Mail Mode, Archive (including row hover
+- **Mark read when archiving:** in Gmail Pro Mode, Archive (including row hover
   actions and ⌘⇧A) marks the targeted conversation or checked rows read first.
   Gmail must confirm the read state before Archive runs. Gmail’s Archive Undo
   stays available; undoing Archive does not restore the previous unread state.
@@ -39,20 +39,20 @@ browser using bundled HTML, CSS, and JavaScript. The current Chrome Web Store ca
 - **Newest Email First:** show the newest message at the top of an opened Gmail
   conversation. This changes presentation only; it does not sort the Inbox or
   change Gmail's stored messages.
-- **Apple Mail-style Message List:** displays Gmail messages using a cleaner
+- **Two-line message list:** displays Gmail messages using a cleaner
   two-line sender/subject layout optimized for readability, especially beside
   the reading pane. Labels, attachments, selection and native controls stay available.
-- **Automatic page changes:** scroll down at the bottom for Gmail’s next page or up at the top for the previous page, in Apple Mail Mode with the reading pane on the right.
+- **Automatic page changes:** scroll down at the bottom for Gmail’s next page or up at the top for the previous page, in Gmail Pro Mode with the reading pane on the right.
 - **Message-only Zoom:** enlarge or reduce message content with ⌘+, ⌘−, and ⌘0
   without scaling Gmail’s interface. Resets to 100% for each new conversation.
 - **Organize labels:** reorder AI Inbox, Inbox, and top-level labels visually, move sublabels to new
   Gmail parents, and hide individual sublabel branches from this sidebar.
 
-The first-run preset enables Apple Mail Mode, newest-first conversations, message-only
+The first-run preset enables Gmail Pro Mode, newest-first conversations, message-only
 zoom, custom label order, the two-line list, automatic paging, floating composition
 and keyboard shortcuts. Appearance follows **System** with a Blue accent. Auto BCC
 starts off with no addresses. Existing saved choices remain unchanged.
-Open the extension popup to customize **Apple Mail Mode**. Appearance settings save
+Open the extension popup to customize **Gmail Pro Mode**. Appearance settings save
 and apply immediately. Compose preferences and **Mail tools & advanced appearance**
 use **Save preferences**.
 
@@ -85,7 +85,7 @@ floating shell that receives focus before Gmail creates its addressing form. The
 native form replacement; a new identity, page reload, or history eviction can reapply
 a manually removed BCC. Review BCC after reopening a draft.
 
-All Gmail menus, listboxes, and dialogs use native Gmail styling. Apple Mail Mode still
+All Gmail menus, listboxes, and dialogs use native Gmail styling. Gmail Pro Mode still
 styles the main inbox, sidebar, and reading toolbar. There is no popup ownership tracking,
 custom white override, or inherited dark composer skin.
 
@@ -99,11 +99,15 @@ the dedicated billing host. See [native compose QA](tests/floatingCompose-QA.md)
 1. Clone this repository or download and extract its source ZIP.
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 3. Select **Load unpacked** and choose the folder containing `manifest.json`.
-4. Refresh any open Gmail tabs, then open Gmail Pro from Chrome's Extensions menu.
+4. Review the disclosure and linked terms and privacy policy in the welcome tab.
+   **Decline and stay paused** leaves mail features off. **Agree and enable Gmail Pro**
+   saves the adult or guardian agreement and opens Gmail in that tab.
+5. Use Chrome’s **Extensions → Gmail Pro** to revisit setup, change preferences
+   or withdraw consent. Existing preferences survive withdrawal.
 
 After updating the source, reload Gmail Pro in `chrome://extensions`, refresh
 Gmail, and reopen the popup. The repository contains the unpacked extension; no
-Chrome Web Store installation is required. Optional label cleanup reminders need a separate Google connection.
+Chrome Web Store installation is required. Label cleanup reminders are disabled in this release.
 
 Before reloading, open Gmail Pro's **Details** and verify **Source → Loaded from**.
 Chrome runs that folder, which may differ from the development workspace. Apply
@@ -116,7 +120,7 @@ Gmail before considering an update applied.
 
 ### One-click label filing
 
-In Apple Mail Mode, a custom-label badge in an Inbox conversation row becomes
+In Gmail Pro Mode, a custom-label badge in an Inbox conversation row becomes
 an accessible **Mark conversation as read and file under…** button. Click it,
 or focus it and press Enter/Space, to file that conversation without opening it.
 The full native tooltip must match the current account's custom-label sidebar
@@ -150,18 +154,18 @@ bodies, and compose editors retain their native behavior. It adds no preference,
 permission, network access, mailbox cache, or persistent mail state. See
 [one-click filing QA](tests/labelFiling-QA.md).
 
-### Apple Mail Mode
+### Gmail Pro Mode
 
 Provides a cleaner macOS-inspired Gmail interface while retaining Gmail as the
 underlying mail engine. This is a presentation layer, not a separate mail client.
 
-Under **APPEARANCE**, Apple Mail Mode starts on. Choose **System** (default),
+Under **APPEARANCE**, Gmail Pro Mode starts on. Choose **System** (default),
 **Dark**, or **Light**, independently of **Accent color**: Blue (default),
 Purple, Pink, Red, Orange, Yellow, Green, or Graphite. Changes persist through the
 existing `chrome.storage.sync` adapter and reach open Gmail tabs without a reload.
 No Gmail permissions, API calls, data stores, analytics, or dependencies are added.
 
-Apple Mail Mode starts with Gmail's native right-hand reading pane and gives
+Gmail Pro Mode starts with Gmail's native right-hand reading pane and gives
 the conversation list about 25% of the available mail area. Gmail's minimum
 pane widths apply in narrow windows. Drag the native divider to resize; Gmail
 keeps control of saved pane widths. The initial 25/75 preset stays reversible;
@@ -183,7 +187,7 @@ Use the left edge arrow or the theme-colored native right edge arrow to reopen t
 The right control stays visible at the bottom edge in both themes. If Gmail's
 native handler is not ready, startup collapse makes at most three spaced attempts.
 Each explicit expansion/collapse saves independently. The mailbox sidebar and
-all original app links remain available; disabling Apple Mail Mode restores the
+all original app links remain available; disabling Gmail Pro Mode restores the
 native left rail and removes its extra arrow. See [workspace layout QA](tests/workspaceLayout-QA.md).
 
 System mailboxes and custom labels share a filled tag marker in both classic and
@@ -213,7 +217,7 @@ indicators use the current interface theme without changing message HTML.
   IDs. Gmail owns counts and read status. If the native control is late or ignores
   the gesture, retries run every 250ms for at most ten seconds. Leaving the
   conversation, switching tabs/windows, navigation, bulk selection, or disabling
-  Apple Mail Mode cancels pending work. Loading messages are never marked read
+  Gmail Pro Mode cancels pending work. Loading messages are never marked read
   against the previous conversation.
   Manual **Mark as unread** restores the same conversation if Gmail clears the
   pane and keeps it unread during that visit. Clicking it again or leaving and
@@ -265,7 +269,7 @@ for that native command. The extension does not change that account preference.
 Row clicks, message content, controls, footers and modified blank clicks remain
 native. The dedicated top-center label-loading banner is hidden; other alert/Undo
 toasts remain visible, apart from the automatic-read confirmation described above.
-These changes apply only while Apple Mail Mode is enabled.
+These changes apply only while Gmail Pro Mode is enabled.
 The root/row appearance controller has no per-row listeners, polling, message
 parsing, or ongoing DOM observers. Reading-pane actions use the separate narrow
 chrome observation described below.
@@ -290,7 +294,7 @@ First, Message-only Zoom, and Custom Label Order keep their existing implementat
 and independent settings. Reorder controls adopt the selected appearance. Native
 reply, forwarding, attachments, warnings, search, message actions, compose and
 compose Shift-pop-out handlers remain Gmail's. Shift-click on a conversation row
-selects a range while Apple Mail Mode is enabled. Conversation date formatting is
+selects a range while Gmail Pro Mode is enabled. Conversation date formatting is
 owned by the existing message-list controller in both appearance modes.
 
 Message fonts, HTML, images and tables are not rewritten or inverted. A light Gmail
@@ -315,8 +319,8 @@ Mailbox-name hover tooltips are suppressed,
 and native label drop targets use the selected accent with a contrasting foreground.
 Turning the mode off restores native controls and tooltip/drop-target styling.
 
-Turn **Apple Mail Mode OFF** to restore Gmail's native chrome immediately. Other
-independent features remain as configured. If **Apple Mail-style message list** was
+Turn **Gmail Pro Mode OFF** to restore Gmail's native chrome immediately. Other
+independent features remain as configured. If **Two-line message list** was
 already enabled, it remains on; switch it off under advanced settings for fully
 native rows. No uninstall or Gmail refresh is needed for preference changes.
 
@@ -329,18 +333,18 @@ security add-ons. Gmail's Quick Settings and Ask Gemini buttons sit beside the
 toolbar's header arrow when they fit. Gemini appears on accounts that have it.
 On crowded toolbars these buttons return to the full Gmail header. Gmail's
 search (including an Ask Gmail-branded field), advanced search, and account
-controls remain available. The Google app launcher is hidden in Apple Mail Mode.
+controls remain available. The Google app launcher is hidden in Gmail Pro Mode.
 Other theme extensions can recolor the result. Turn them off for Gmail when
 evaluating Gmail Pro's own theme and palette.
 
-See [Apple Mail Mode QA and handoff](tests/appleMail-QA.md) for verification, remaining
+See [Gmail Pro Mode QA and handoff](tests/appleMail-QA.md) for verification, remaining
 manual checks, performance boundaries and the implementation file map. The visual
 reference is [Apple's Mail viewing settings](https://support.apple.com/en-nz/guide/mail/cpmlprefview);
 this implementation is independently designed and does not bundle Apple fonts.
 
 ### Toolbar search and collapsible header
 
-Apple Mail Mode keeps Gmail’s search field between the mail actions and page
+Gmail Pro Mode keeps Gmail’s search field between the mail actions and page
 controls at a stable 360px width. Compose appears as an icon beside the selection
 checkbox, freeing its original sidebar row so Inbox and labels move up. The
 Phish Alert toolbar icon uses a neutral tint while keeping its original action.
@@ -354,7 +358,7 @@ name and press Enter or Space. A brief notice confirms the copy or reports failu
 Inbox, Sent, Starred, other mailboxes, labels, and search results use the same
 single toolbar row. The redundant From/time/attachment filter row is hidden;
 Gmail's native advanced search remains available from the search bar's filter
-button. Turning Apple Mail Mode off restores the native filter row.
+button. Turning Gmail Pro Mode off restores the native filter row.
 AI Inbox keeps the same Gmail Pro logo, Mailboxes sidebar, native search, Compose
 shortcut, and saved header state. Its dashboard receives a matching toolbar
 without requiring ordinary message actions or pagination; Gmail owns the AI content.
@@ -395,7 +399,7 @@ If the toolbar is too crowded for the active query or the compact search icon, a
 slim row holds the search field above the actions while the Gmail banner stays
 collapsed. Widen the window to
 return search to the toolbar. If the native header, search or toolbar cannot be
-identified, Gmail’s original layout returns. Turning Apple Mail Mode off
+identified, Gmail’s original layout returns. Turning Gmail Pro Mode off
 restores all native placement and removes the controller. No extra permissions,
 networking, saved queries, or message data are added. See [header layout QA](tests/headerLayout-QA.md).
 
@@ -436,7 +440,7 @@ in the extension popup. Use **Save preferences** to apply changes.
   the action. It never activates Delete forever.
 - **⌘⇧U — Toggle read/unread:** uses Gmail’s currently available **Mark as read**
   or **Mark as unread** action. Each press toggles the open conversation; selected
-  groups follow Gmail’s bulk-action behavior. In Apple Mail Mode, marking unread
+  groups follow Gmail’s bulk-action behavior. In Gmail Pro Mode, marking unread
   keeps the reading-pane message selected without restarting automatic read.
   Search/editable fields, composers, and menus/dialogs do not change read status.
 - **⌘⇧D — Send:** clicks the normal Send button only in the composer currently focused
@@ -448,7 +452,7 @@ in the extension popup. Use **Save preferences** to apply changes.
   menus/dialogs, and selected conversation checkboxes block the action. Each press
   resolves the native control again; missing or ambiguous controls do nothing.
 - **Z — Undo:** activates Gmail’s native Undo link for Move to menu actions,
-  drag-to-label moves, label-click filing, archives, and Undo Send. If Apple Mail Mode
+  drag-to-label moves, label-click filing, archives, and Undo Send. If Gmail Pro Mode
   is still waiting for read confirmation before archiving, Z cancels that archive.
   Without a link, the original Z press reaches Gmail’s own Undo shortcut. Enable
   **Keyboard shortcuts** in Gmail settings for this path. Gmail owns restoration of the previous labels
@@ -478,7 +482,7 @@ the enabled shortcut does nothing instead of discarding. Turning the switch off 
 Gmail’s native shortcut. Enabled combinations are reserved in the Gmail page, except
 Z and Delete in the editing contexts above; Delete also stays native outside the
 mailbox. Outside Gmail, Chrome and macOS retain their own shortcuts. Gmail’s native
-**E** and **⌘Enter** remain available. These features are independent of Apple Mail Mode
+**E** and **⌘Enter** remain available. These features are independent of Gmail Pro Mode
 and apply only on Mac. Only Undo without a native link requires Gmail’s own
 keyboard-shortcut preference to be on.
 
@@ -523,9 +527,9 @@ inline composers. Message nodes are never moved or cloned; timestamps and server
 conversation data are unchanged. No threads are prefetched, opened in the background,
 or downloaded by the extension.
 
-### Apple Mail-style Message List
+### Two-line message list
 
-Under **Mail tools & advanced appearance → MESSAGE LIST**, enable **Apple Mail-style message list** and select
+Under **Mail tools & advanced appearance → MESSAGE LIST**, enable **Two-line message list** and select
 **Save preferences**. Sender and date appear on the first line; the actual subject
 and right-aligned labels appear on the second. Known snippet elements are hidden visually,
 with their DOM and preview data preserved. Long text truncates with an ellipsis.
@@ -543,7 +547,7 @@ reserve space for them beside the participant names. Names truncate at the end.
 Gmail retains its native participant order, sender nodes, hovercards and handlers.
 Opening or closing a conversation does not reorder the names.
 
-Both this option and Apple Mail Mode display conversation dates as follows:
+Both this option and Gmail Pro Mode display conversation dates as follows:
 
 - Today: `Today, 1:31 PM`.
 - Yesterday: `Yesterday, 1:31 PM`.
@@ -567,7 +571,7 @@ handles Gmail navigation and replaced lists. No polling, layout measurements,
 networking or per-row event handlers are added. A single timer refreshes dates at
 local midnight; focus/visibility return also refreshes them after sleep. Observers,
 retained row references and timers are released on disable/page exit. The standalone
-option retains Gmail's other colors and fonts; Apple Mail Mode supplies the separate
+option retains Gmail's other colors and fonts; Gmail Pro Mode supplies the separate
 optional theme described above.
 
 ### Message-only Zoom
@@ -622,7 +626,7 @@ order** is off.
 
 - Drag a top-level label's handle to change its visual position, or focus the
   handle and press **↑ / ↓**. Each move saves and enables Custom label order.
-  In Apple Mail Mode with AI Inbox available, AI Inbox and Inbox also have
+  In Gmail Pro Mode with AI Inbox available, AI Inbox and Inbox also have
   reorder handles. Parent labels keep their descendants together; these mailbox
   rows cannot become label parents. Turning the switch off restores the default order; **Reset label order**
   clears only visual ranks.
@@ -722,17 +726,14 @@ repository. Documentation and fixtures use synthetic examples only.
 | Capability | Purpose |
 | --- | --- |
 | `storage` | Save preferences, private local activation and cached subscription status. |
-| `identity` | Let Chrome manage the optional read-only Google connection for label cleanup. |
-| Content-script match: `https://mail.google.com/*` | Run only on Gmail over HTTPS, in the top-level frame. |
+| `scripting` | Activate the bundled extension in already-open Gmail inboxes after agreement or an update with valid consent. |
+| Host permission and content-script match: `https://mail.google.com/*` | Run only on Gmail over HTTPS, in the top-level frame. |
 | Host permission: `https://gmail-pro.netlify.app/*` | Allow optional earlier-purchase verification/recovery and Stripe customer-portal sessions. Free access makes no subscription check; new Checkout is blocked. No Gmail content is sent. |
-| Optional host permission: `https://gmail.googleapis.com/*` | Requested only from Connect Google; read label names and newest-message date metadata directly from Google. |
 
-This Manifest V3 extension uses a background service worker for consent, the
-settings bridge, optional label checks and optional earlier-purchase management.
-Label cleanup adds a separate read-only Gmail OAuth scope. There is no
-`tabs`, `activeTab`, `scripting`, `webRequest`, or all-sites host permission.
-The extension CSP permits bundled executable code and connections only to the
-dedicated billing host and Google's documented Gmail API host. Stripe credentials never ship in the extension.
+The background worker handles consent, settings, mailbox activation and optional
+earlier-purchase management. The current manifest requests no Google identity,
+Gmail API, browsing history or all-sites permissions. Extension pages use
+bundled code and can connect only to the dedicated billing host.
 
 ## Free access and release builds
 
@@ -752,7 +753,7 @@ features start. See [release setup and acceptance](release/README.md).
 
 ## Clean reading pane and persistent message actions
 
-Apple Mail Mode streamlines Gmail's message-reading interface by reducing
+Gmail Pro Mode streamlines Gmail's message-reading interface by reducing
 Gmail-specific chrome while preserving the original email content. It uses a
 compact subject/sender header, a 28px avatar, tighter metadata spacing, and a 16px
 outer gutter instead of Gmail's 72px avatar column alongside the whole message.
@@ -762,7 +763,7 @@ signatures, quotes, attachments and outgoing editor formatting are not rewritten
 White documents remain white; simple messages retain a safe readable document
 canvas rather than risking black text on dark chrome. Security/external warnings
 and Gmail's Details control remain available. The reading summary card and
-suggested-reply toolbar are hidden only in Apple Mail Mode.
+suggested-reply toolbar are hidden only in Gmail Pro Mode.
 
 Reply, Reply All, Forward, and supported reaction actions are available in the
 main toolbar while a message is selected. The compact icon group has accessible
@@ -806,8 +807,7 @@ bridge; native actions remain the fallback. See [reading-pane QA](tests/readingP
 
 ### Automatic page changes
 
-Enable **Automatic page changes** in Gmail Pro and save preferences. With Apple Mail
-Mode and Gmail’s reading pane on the right, reaching either end of a supported
+Enable **Automatic page changes** in Gmail Pro and save preferences. With Gmail Pro Mode and Gmail’s reading pane on the right, reaching either end of a supported
 single conversation list shows a small paging prompt. Keep scrolling in that
 direction for about three-quarters of a second to fill the indicator and change
 pages, or click its **Next page / Previous page** button. Stop scrolling to stay
@@ -869,7 +869,7 @@ Open these pages in Chrome:
 - `http://127.0.0.1:8765/tests/keyboardShortcuts.html`
 
 Repeat Auto BCC, reverseThreads, messageZoom, and labelOrder with `?appearance=1`
-to run the same regressions with Apple Mail Mode active.
+to run the same regressions with Gmail Pro Mode active.
 
 The fixtures use synthetic messages and addresses; they cannot send email. The popup
 fixture serves the actual popup with a test-only Chrome storage adapter. This server
@@ -980,8 +980,7 @@ Additional limits:
 Released under the [MIT License](LICENSE).
 
 Gmail Pro is an independent project and is not affiliated with, endorsed by, or
-sponsored by Apple or Google. Gmail is a trademark of Google LLC; Apple Mail and
-macOS are trademarks of Apple Inc. “Apple Mail-inspired” describes visual inspiration.
+sponsored by Apple or Google. Gmail is a trademark of Google LLC; macOS is a trademark of Apple Inc.
 
 
 ### Label cleanup reminders

@@ -33,7 +33,7 @@ sidebar-width and label-feedback alternatives have separate class subjects. This
   `.aim > .TO > .TN` and measures all three boxes and descendant links. Three
   passes reported zero reveal/restore writes (206.5 ms total fixture work).
   Replacement, visibility, account changes and cleanup remain covered. Its CSS
-  order now matches production: label rules precede Apple Mail rules.
+  order now matches production: label rules precede Gmail Pro Mode rules.
 - Focused header checks: `tests/headerLayout.html?case=More` passed 6/6, and
   `?case=AI%20Inbox%20defaults%20below%20Mailboxes` passed 1/1. These cover collapsed
   inner targets, link geometry, expanding/collapsing More, replacement, cleanup,
@@ -65,7 +65,7 @@ threshold to the first presented drag frame. A no-task-over-50-ms guarantee has
 not been established, and an uninterrupted full workday has not been retested.
 
 The separate synthetic CSS comparison at 8,702 elements measured median
-cursor/preview work of **51.7 / 54.4 ms** with the old Apple Mail CSS and
+cursor/preview work of **51.7 / 54.4 ms** with the old Gmail Pro Mode CSS and
 **26.3 / 29.0 ms** with the final selectors (mode-ON maxima **34.0 / 42.8 ms**). These were paired in one page,
 with the orders reversed and mode-OFF controls; the controls also varied, so
 those numbers are diagnostic rather than an end-to-end pickup result. The

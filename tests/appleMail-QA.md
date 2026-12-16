@@ -1,4 +1,4 @@
-# Apple Mail Mode — implementation and QA
+# Gmail Pro Mode — implementation and QA
 
 ## Mailbox and reading-pane icon consistency — November 6, 2026
 
@@ -16,8 +16,7 @@ checks. Added regressions reproduced the original failures before the fix.
 Both themes were visually inspected with a temporary synthetic preview using
 production styles. After reloading the installed extension, an independently
 updated agreement paused all features until the owner accepted it. Ten focused
-consent/startup checks passed. After acceptance, live Gmail restored Apple Mail
-Mode, the sidebar brand and Mailboxes layout. Live Dark inspection confirmed
+consent/startup checks passed. After acceptance, live Gmail restored Gmail Pro Mode, the sidebar brand and Mailboxes layout. Live Dark inspection confirmed
 the AI tag matches its label at full opacity, and Print and message-header SVGs
 use the shared foreground without filtering. Live Light remains fixture-only.
 
@@ -128,11 +127,11 @@ Existing settings/popup tests and cross-feature HTML harnesses are extended.
 | Custom label order | 14/14 |
 | Message zoom | 16/16 |
 | Popup | 14/14 |
-| Apple Mail appearance | 30/30 |
-| Auto BCC with Apple Mail Mode | 27/27 |
-| Thread ordering with Apple Mail Mode | 41/41 |
-| Message zoom with Apple Mail Mode | 16/16 |
-| Label ordering with Apple Mail Mode | 14/14 |
+| Gmail Pro Mode appearance | 30/30 |
+| Auto BCC with Gmail Pro Mode | 27/27 |
+| Thread ordering with Gmail Pro Mode | 41/41 |
+| Message zoom with Gmail Pro Mode | 16/16 |
+| Label ordering with Gmail Pro Mode | 14/14 |
 
 Total: 21 Node tests, 162 baseline browser checks, 98 additional integration checks.
 Browser checks use real Chrome DOM/CSS with synthetic messages only. Fixtures do
@@ -213,7 +212,7 @@ remain enabled. Disable the standalone list switch too if fully native rows are 
 1. In Gmail Pro, switch Dark → Light → Follow system, then change the macOS theme.
    Verify open Gmail updates without refreshing. Try all accents, especially Yellow
    and Orange: selected text should be dark and mailbox selection should remain gray.
-2. Turn Apple Mail Mode OFF/ON. Confirm native chrome returns and other independently
+2. Turn Gmail Pro Mode OFF/ON. Confirm native chrome returns and other independently
    enabled features stay configured. Turn off the separate list switch for native rows.
 3. With disposable mail, mark unread/read, open an unread conversation, switch rows,
    multi-select, star/unstar, and inspect label/attachment metadata and hover actions.
@@ -261,7 +260,7 @@ extension and Gmail to apply the updated bundled styles.
 ## Label feedback refinement — 0.7.2, 2026-09-18
 
 Inspected live Gmail's label `data-tooltip` attributes, portaled `.T-ays` tooltip
-styles, and native yellow `.nY` drop-target stylesheet. Apple Mail Mode now hides
+styles, and native yellow `.nY` drop-target stylesheet. Gmail Pro Mode now hides
 that tooltip while a mailbox row is hovered or targeted and colors native sidebar
 drop targets with the selected accent and contrasting text/icons. No listeners,
 DOM changes, or drag interception were added.
@@ -275,7 +274,7 @@ reload the development extension and Gmail to apply and visually verify the upda
 ## Quiet conversation hover — 0.7.3, 2026-09-18
 
 Reviewed frames from the user's hover recording and inspected live Gmail's checkbox
-opacity, ripple, drag-grip, and row action CSS. Apple Mail Mode now hides the native
+opacity, ripple, drag-grip, and row action CSS. Gmail Pro Mode now hides the native
 per-row action toolbar and retains dates/attachment icons on hover. Unchecked
 checkbox opacity no longer changes with pointer/row focus, and checkbox ripples
 and hover grips are suppressed. Checked boxes, open-row checkboxes, keyboard focus,
@@ -313,7 +312,7 @@ existing open view.
 ## Blank-list deselection and loading popup — 0.8.1, 2026-09-18
 
 The dedicated `.vY > .vX` loading banner containing `.vZ.L4XNt > .v1` is
-hidden in Apple Mail Mode. General alert and Undo notifications are unchanged.
+hidden in Gmail Pro Mode. General alert and Undo notifications are unchanged.
 An ordinary click below the last rendered conversation in `.Nu.tf` clears native
 checkbox selection, resets the Shift anchor, and dispatches Gmail's complete
 native `u` key sequence to close the reading pane. No selection attributes or

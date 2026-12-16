@@ -22,7 +22,7 @@ deadline, and teardown release that watcher.
 Composer styling and popup styling are removed at the source. Inline, floating, new,
 minimized, and full-screen composers, plus all menus/listboxes/dialogs, remain native.
 There is no ownership metadata, popup observer, forced-white skin, or reset stylesheet.
-Apple Mail Mode continues to style the main inbox, sidebar, and reading toolbar.
+Gmail Pro Mode continues to style the main inbox, sidebar, and reading toolbar.
 
 ## Automated validation
 
@@ -35,7 +35,7 @@ counts the two production modules' observers/listeners, excluding browser toolin
 | Settings / lifecycle | 24/24 |
 | Native Shift composer + Auto BCC integration | 33/33 |
 | Auto BCC | 32/32 |
-| Apple Mail appearance | 54/54 |
+| Gmail Pro Mode appearance | 54/54 |
 | Reading pane | 30/30 |
 | Thread ordering | 42/42 |
 | Message list | 20/20 |
@@ -54,7 +54,7 @@ light, and system modes, including detached/nested/recycled menus and dialogs.
 ## Live Gmail validation
 
 Tested the updated unpacked extension in a dedicated Chrome Gmail tab with existing
-Apple Mail Mode and Auto BCC enabled. No email was sent. Only drafts created during
+Gmail Pro Mode and Auto BCC enabled. No email was sent. Only drafts created during
 these checks were discarded; no preexisting draft was edited or discarded.
 
 - Persistent-toolbar Reply and Forward: one floating composer, zero inline editors
@@ -67,7 +67,7 @@ these checks were discarded; no preexisting draft was edited or discarded.
 - New Compose alongside a minimized reply produces two independent drafts with one BCC
   each; the reply remains minimized. New Compose keeps To focus.
 - Visually inspected white Gmail composer and full-screen surfaces while the inbox and
-  sidebar retain dark Apple Mail Mode. Native signature and quoted content remain.
+  sidebar retain dark Gmail Pro Mode. Native signature and quoted content remain.
 
 These checks verify behavior and native presentation, not a numerical opening-time
 promise. Gmail can still render its shell before signatures and recipient UI finish.

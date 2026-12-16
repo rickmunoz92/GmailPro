@@ -155,7 +155,7 @@
     justify-content: flex-end;
     white-space: nowrap;
   }
-  /* Leave selected dates to Gmail or Apple Mail Mode's contrasting foreground.
+  /* Leave selected dates to Gmail or Gmail Pro Mode's contrasting foreground.
      This intentionally does not change the shared muted-text palette. */
   :scope:not(.aps):not(:has(> td > [role="checkbox"][aria-checked="true"])) > td.xW[role="gridcell"],
   :scope:not(.aps):not(:has(> td > [role="checkbox"][aria-checked="true"])) > td.xW[role="gridcell"] span {

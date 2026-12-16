@@ -79,7 +79,7 @@ JavaScript budget and a 20-insertion cap. The zz vector uses one cached CSS mask
 
 In the final isolated in-app browser fixture, 506 mounted native rows produced
 at most 22 reminder controls. A paired 75-frame scrolling sample, with the
-production Apple Mail styles and sidebar/reminder modules, measured:
+production Gmail Pro Mode styles and sidebar/reminder modules, measured:
 
 | Measurement | Off | On |
 | --- | ---: | ---: |

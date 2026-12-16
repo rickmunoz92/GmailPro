@@ -128,6 +128,7 @@
       ? (systemTheme.matches ? "dark" : "light") : saved.appearanceTheme;
     document.documentElement.dataset.gpAccent = saved.accentColor;
   }
+  renderAppearance();
   systemTheme.addEventListener("change", renderAppearance);
 
   function setStatus(message, state = "ready") {

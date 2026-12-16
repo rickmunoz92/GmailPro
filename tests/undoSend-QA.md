@@ -6,7 +6,7 @@ Read-only inspection of desktop Gmail found its native `.b8[role="alert"]`
 inside `.w-asV[data-gp-header-collapsed]`. The collapsed shell's
 `visibility: hidden` also hid the sent notice and its Undo control.
 
-Apple Mail Mode now restores visibility only for an active native `.b8.bAp`
+Gmail Pro Mode now restores visibility only for an active native `.b8.bAp`
 notice with Gmail's structured message boundary. The existing card sits 20px
 from the bottom and left, using the shared theme and accent tokens, a 12px
 corner radius, a soft shadow, and a distinct Undo button. Long notices wrap
@@ -33,7 +33,7 @@ missing/alternate View message IDs, and simulates native hidden expiration.
 
 The next user screenshot confirmed the line appeared but sat inside the padded
 content. Live Gmail CSS inspection found `.aT { position: relative; }`, omitted
-from the earlier native fixture stylesheet. Apple Mail Mode now sets that native
+from the earlier native fixture stylesheet. Gmail Pro Mode now sets that native
 toast wrapper to `position: static`, making the fixed card the timer's containing
 block. Card overflow clips the full-width line to its rounded corners. The
 message span still owns the animation, preserving reset when Gmail replaces it.
@@ -57,7 +57,7 @@ This change does not alter that setting or introduce a send queue, timeout
 callback, observer, cache, preference store, or permission.
 The idle `-10000px` sentinel, explicit hidden states, unrecognized structures,
 authored content, composers, and InboxSDK butterbars retain native behavior.
-Turning off Apple Mail Mode restores Gmail's presentation.
+Turning off Gmail Pro Mode restores Gmail's presentation.
 
 ## Verification
 
@@ -72,7 +72,7 @@ Turning off Apple Mail Mode restores Gmail's presentation.
   expiration, removal with Undo, reduced motion, the card as positioning owner,
   and restoration of Gmail's relative wrapper positioning when the mode is off.
 - Message and action text meets 4.5:1 contrast for light/dark and all eight accents.
-- Chrome Apple Mail appearance: 63/63 passed after the alignment fix. Keyboard
+- Chrome Gmail Pro Mode appearance: 63/63 passed after the alignment fix. Keyboard
   shortcuts 135/135 passed after the native Undo role fix. Header 71/71 passed
   for the initial restoration.
 - Real Chrome Enter on the synthetic native Undo control invoked its existing

@@ -125,7 +125,7 @@ blocked by the browser's extension-page URL policy; both themes passed fixtures.
 
 ## Mailbox loading feedback — 2026-09-30
 
-Apple Mail Mode shows a 14px accent-colored loading ring in the clicked mailbox's
+Gmail Pro Mode shows a 14px accent-colored loading ring in the clicked mailbox's
 native `.nL` slot before Gmail handles an ordinary click. Custom-label dots are
 hidden temporarily; their original nodes and handlers are retained. Inbox and
 other validated native mailbox routes reuse their existing empty indicator slot.
@@ -194,7 +194,7 @@ Changes remain local; Git publication was not requested.
 
 ## Mailboxes sidebar — 0.9.44 (2026-09-30)
 
-The expanded Apple Mail Mode sidebar now reads Gmail Pro → Mailboxes → Inbox →
+The expanded Gmail Pro Mode sidebar now reads Gmail Pro → Mailboxes → Inbox →
 the existing ordered labels → More. Inbox has the same filled tag silhouette,
 28px row height and spacing as a user label. More starts collapsed and combines
 Gmail's system folders, categories, management links and native hidden labels.
@@ -257,7 +257,7 @@ was not performed because browser policy blocked Chrome's extension manager.
 
 ## Behavior and ownership
 
-Apple Mail Mode places the native search form in the measured gap between the
+Gmail Pro Mode places the native search form in the measured gap between the
 mail-action group and pagination. The chevron collapses the whole header and
 saves `gmailPro.v1.headerCollapsed` through the existing settings adapter. The
 missing/malformed default is collapsed; an explicitly saved expanded choice is retained.
@@ -299,7 +299,7 @@ networking, permissions, or dependencies are added.
   alignment, cached pane height, late startup, replacements, fallback/recovery,
   navigation, storage failure/retry, late writes after disable, and idle/message
   mutation isolation.
-- Existing browser suites: Apple Mail 57/57; reading pane 30/30; shortcuts 71/71;
+- Existing browser suites: Gmail Pro Mode 57/57; reading pane 30/30; shortcuts 71/71;
   paging 32/32; automatic read 43/43; floating compose 33/33; popup 18/18;
   Auto BCC 32/32; thread ordering 42/42; message list 40/40; labels 14/14;
   message zoom 16/16. Browser total including header: 450/450.
@@ -421,7 +421,7 @@ folders are distinct, so production files were copied explicitly.
 
 ## Single toolbar across mail views — 0.9.39
 
-- Apple Mail Mode hides only the native mail-toolbar refinement row (`From`,
+- Gmail Pro Mode hides only the native mail-toolbar refinement row (`From`,
   time, attachment, calendar, and recipient chips) and restores Gmail's compact
   48px action row plus its 1px border. The rule applies to every mailbox, label,
   and search-results view. There is no route-specific state or DOM removal.
@@ -528,7 +528,7 @@ folders are distinct, so production files were copied explicitly.
 ## Seamless mailbox scroll edge — 0.9.45
 
 - Gmail's native `.V3.adh` scroller adds a top border and inset shadow after
-  scrolling, directly beneath the Gmail Pro wordmark. Apple Mail Mode now keeps
+  scrolling, directly beneath the Gmail Pro wordmark. Gmail Pro Mode now keeps
   that border transparent and removes the scroller shadow. Native border width,
   scrolling, the vertical sidebar divider, and the mail-toolbar border remain.
 - The new regression failed before the CSS fix. It checks top, middle, and bottom

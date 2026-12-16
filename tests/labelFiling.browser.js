@@ -587,7 +587,7 @@
     assert(f.actions.slice(beforeFiling).every(action=>action.id==='#thread-one')&&f.second.classList.contains('zE'),'automatic-read retry cancelled before filing');
     assert(f.archives()===1,'only the filed target archived');
   });
-  for (const shortcutsFirst of [true,false]) await test('shortcuts safely cancel filing when registered '+(shortcutsFirst?'before':'after')+' Apple Mail Mode', async () => {
+  for (const shortcutsFirst of [true,false]) await test('shortcuts safely cancel filing when registered '+(shortcutsFirst?'before':'after')+' Gmail Pro Mode', async () => {
     const f=fixture({ignoreReads:Infinity});
     if (!shortcutsFirst) { app.keyboardShortcuts.stop(); app.keyboardShortcuts.start(app.settings.defaults); }
     f.click(); await wait(100); const attempts=f.reads();
@@ -613,7 +613,7 @@
     const f=fixture({ignoreReads:Infinity}); f.click(); await wait(100); document.dispatchEvent(new Event('visibilitychange')); const attempts=f.reads(); await wait(350);
     assert(!f.archives()&&f.reads()===attempts,'visibility cancellation stops timers');
   });
-  await test('Apple Mail Mode off leaves ordinary badge clicks native', async () => {
+  await test('Gmail Pro Mode off leaves ordinary badge clicks native', async () => {
     const f=fixture({enabled:false}); f.click(); await wait(80); assert(!f.reads()&&!f.archives()&&f.fallbackCount()===1,'feature off');
   });
   for (const layout of [{integrated:true},{classicWR:true}]) await test('label metadata remains valid in '+(layout.integrated?'integrated Gmail':'classic WR Gmail'), async () => {

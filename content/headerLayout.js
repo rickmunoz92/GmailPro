@@ -222,7 +222,7 @@
   }
 
   function nativeMailboxBusy(list) {
-    // Read Gmail's own inline visibility, because Apple Mail Mode hides the
+    // Read Gmail's own inline visibility, because Gmail Pro Mode hides the
     // top loading banner in CSS. Do not infer completion from that hidden paint.
     return list?.getAttribute('aria-busy') === 'true' || loadingNodes(list).some(node =>
       !node.hidden && node.getAttribute('aria-hidden') !== 'true' && !node.classList.contains('UC') &&
