@@ -44,19 +44,23 @@
     const keepPending = new URLSearchParams(location.search).has('pending');
     const testSubmission = new URLSearchParams(location.search).has('submission');
     const testStore = new URLSearchParams(location.search).has('store');
-    let storeReply = { state: 'STAGED' };
+    let storeReply = { state: 'PENDING_REVIEW' };
     let storeRead;
     if (testStore) {
       const entry = document.getElementById('submitted');
       entry.id = 'v1.0.13';
       const meta = entry.querySelector('.release-meta');
       meta.innerHTML = '<a href="#v1.0.13">1.0.13</a> <span data-store-status>Submitted for review</span> <time data-review-submitted datetime="2026-11-18T16:24:37Z">November 18</time>';
-      now = '2026-11-19T15:00:00Z';
+      now = '2026-11-20T15:00:00Z';
+      const summary = document.createElement('p');
+      summary.dataset.storeSummary = '';
+      document.body.append(summary);
       window.fetch = async url => {
         if (url !== '/api/store-status') throw new Error('Unexpected status endpoint');
         if (!storeReply) return { ok: false };
         return { ok: true, json: () => {
-          const response = { checkedAt: now, versions: { '1.0.13': { ...storeReply, observedAt: now } } };
+          const response = { checkedAt: now, publicVersions: [storeReply.state === 'PUBLISHED' ? '1.0.13' : '1.0.12'],
+            versions: { '1.0.12': { state: 'PUBLISHED' }, '1.0.13': { ...storeReply, observedAt: now } } };
           storeRead?.();
           return response;
         } };
@@ -83,21 +87,37 @@
           link.focus();
           await Promise.resolve();
           await Promise.resolve();
-          assert(label.textContent === 'Approval confirmed' && ids('upcoming') === 'v1.0.13', 'Google approval updates the note without marking it published');
-          now = '2026-11-19T15:05:00Z';
+          const summary = document.querySelector('[data-store-summary]');
+          assert(label.textContent === 'Submitted for review' && ids('upcoming') === 'v1.0.13',
+            'A pending review stays upcoming beyond 24 hours');
+          assert(summary.textContent.includes('1.0.12') && !summary.textContent.includes('1.0.13'), 'Only a public version appears in the summary');
+          async function receive(state) {
+            now = new RealDate(Date.now() + 300000).toISOString();
+            storeReply = { state };
+            const synced = new Promise(resolve => { storeRead = resolve; });
+            nextCheck.run();
+            await synced;
+            await Promise.resolve();
+          }
+          await receive('STAGED');
+          assert(label.textContent === 'Approved, awaiting publication' && ids('upcoming') === 'v1.0.13', 'Approval does not imply publication');
+          now = '2026-11-20T15:10:00Z';
           storeReply = undefined;
           nextCheck.run();
           await Promise.resolve();
-          assert(label.textContent === 'Approval confirmed', 'An unavailable status check retains the confirmed approval');
-          now = '2026-11-19T15:10:00Z';
-          storeReply = { state: 'PUBLISHED' };
-          const synced = new Promise(resolve => { storeRead = resolve; });
-          nextCheck.run();
-          await synced;
-          await Promise.resolve();
+          assert(label.textContent === 'Approved, awaiting publication', 'An unavailable status check retains the confirmed approval');
+          await receive('PUBLISHED_TO_TESTERS');
+          assert(label.textContent === 'Available to testers only' && !group('upcoming').hidden, 'Tester access is not a public release');
+          for (const [state, expected] of [['CANCELLED', 'Submission canceled'], ['REJECTED', 'Review declined'], ['INACTIVE', 'Review no longer active']]) {
+            await receive(state);
+            assert(label.textContent === expected && group('upcoming').hidden, state + ' closes the submission');
+            await receive('PENDING_REVIEW');
+            assert(!group('upcoming').hidden, 'A resubmission reopens the matching entry');
+          }
+          await receive('PUBLISHED');
           assert(label.textContent === 'Publication confirmed' && group('upcoming').hidden &&
-            ids('store') === 'v1.0.13,next,scheduled,previous,past', 'Google publication moves the exact note into Store history immediately');
-          assert(document.activeElement === link && !nextCheck, 'The move preserves focus and stops polling');
+            ids('store') === 'v1.0.13,next,scheduled,previous,past', 'Publication moves the exact note into Store history');
+          assert(document.activeElement === link && summary.textContent.includes('1.0.13'), 'The move preserves focus and changes the public version');
           results.textContent = 'PASS Google Store status';
           results.dataset.failures = '0';
           return;

@@ -12,19 +12,25 @@
   const displayDay = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Denver', year: 'numeric', month: 'long', day: 'numeric'
   });
+  const summary = document.querySelector('[data-store-summary]');
+  const checkedTime = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+  });
   const reviewWindow = 24 * 60 * 60 * 1000;
   const notes = [...upcoming.children, ...released.children].map(entry => ({
     entry, ...readTiming(entry), statusLabel: entry.querySelector('[data-store-status]')
   }));
   const tracked = notes.filter(note => note.statusLabel && note.reviewUntil && /^v\d+(\.\d+){0,3}$/.test(note.entry.id));
   const labels = {
-    STAGED: 'Approval confirmed',
+    PENDING_REVIEW: 'Submitted for review',
+    STAGED: 'Approved, awaiting publication',
+    PUBLISHED_TO_TESTERS: 'Available to testers only',
     PUBLISHED: 'Publication confirmed',
     REJECTED: 'Review declined',
     CANCELLED: 'Submission canceled',
     INACTIVE: 'Review no longer active'
   };
-  let lastChecked = '';
+  let lastChecked = -Infinity;
   let nextStatusRead = 0;
   let timer;
 
@@ -62,6 +68,9 @@
     for (const note of notes) {
       if (note.finished) {
         history.push(note);
+      } else if (tracked.includes(note)) {
+        // A review can take longer than a day. Only the Store can confirm its outcome.
+        waiting.push(note);
       } else if (!note.date) {
         undated.push(note);
       } else {
@@ -83,32 +92,39 @@
     if (upcomingSection.hidden !== hideUpcoming) upcomingSection.hidden = hideUpcoming;
     if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
     if (!document.hidden) {
-      if (tracked.some(note => !note.finished)) delay = Math.min(delay, Math.max(1, nextStatusRead - now.getTime()));
+      if (summary || tracked.some(note => !note.finished)) delay = Math.min(delay, Math.max(1, nextStatusRead - now.getTime()));
       if (Number.isFinite(delay)) timer = setTimeout(onVisible, delay);
     }
   }
 
   async function refreshStoreStatus() {
-    if (!tracked.length || document.hidden || Date.now() < nextStatusRead) return;
+    if ((!tracked.length && !summary) || document.hidden || Date.now() < nextStatusRead) return;
     nextStatusRead = Date.now() + 5 * 60 * 1000;
     try {
       const response = await fetch('/api/store-status', { signal: AbortSignal.timeout(5000) });
       if (!response.ok) return;
       const snapshot = await response.json();
-      if (typeof snapshot.checkedAt !== 'string' || snapshot.checkedAt <= lastChecked ||
-          !Number.isFinite(Date.parse(snapshot.checkedAt))) return;
-      lastChecked = snapshot.checkedAt;
+      const checkedAt = Date.parse(snapshot.checkedAt);
+      if (!Number.isFinite(checkedAt) || checkedAt <= lastChecked) return;
+      lastChecked = checkedAt;
+      if (summary && Array.isArray(snapshot.publicVersions)) {
+        const published = snapshot.publicVersions.filter(version =>
+          /^\d+(\.\d+){0,3}$/.test(version) && snapshot.versions?.[version]?.state === 'PUBLISHED');
+        summary.hidden = !published.length;
+        summary.textContent = published.length
+          ? `Chrome Web Store version ${published.join(', ')} · Last checked ${checkedTime.format(checkedAt)}` : '';
+      }
       for (const note of tracked) {
         const status = snapshot.versions?.[note.entry.id.slice(1)];
-        if (!status || !Number.isFinite(Date.parse(status.observedAt))) continue;
-        const label = Object.hasOwn(labels, status.state) ? labels[status.state] : null;
-        if (!label && status.state !== 'PENDING_REVIEW') continue;
-        if (note.publishedAt && status.state !== 'PUBLISHED') continue;
-        note.finished = status.state !== 'PENDING_REVIEW' && status.state !== 'STAGED';
+        if (!status || !Object.hasOwn(labels, status.state) || note.publishedAt) continue;
+        const observed = Date.parse(status.observedAt);
+        if (!Number.isFinite(observed) || observed > checkedAt || checkedAt < Date.parse(note.date)) continue;
+        note.finished = !['PENDING_REVIEW', 'STAGED', 'PUBLISHED_TO_TESTERS'].includes(status.state);
         if (status.state === 'PUBLISHED') note.publishedAt = status.observedAt;
-        note.statusLabel.textContent = label ?? 'Submitted for review';
-        note.time.dateTime = label ? status.observedAt : note.date;
-        note.time.textContent = label ? displayDay.format(new Date(status.observedAt)) : note.submissionLabel;
+        const pending = status.state === 'PENDING_REVIEW';
+        note.statusLabel.textContent = labels[status.state];
+        note.time.dateTime = pending ? note.date : status.observedAt;
+        note.time.textContent = pending ? note.submissionLabel : displayDay.format(observed);
       }
       update();
     } catch { /* Use the last confirmed status and static submission dates. */ }

@@ -4,7 +4,8 @@ export const extensionId = 'aemijichdmmlihokhlianpllklnjnnfm';
 export const readScope = 'https://www.googleapis.com/auth/chromewebstore.readonly';
 export const snapshotKey = 'confirmed-versions';
 const versionPattern = /^\d{1,5}(?:\.\d{1,5}){0,3}$/;
-const submittedStates = new Set(['PENDING_REVIEW', 'STAGED', 'REJECTED', 'CANCELLED']);
+const activeStates = new Set(['PENDING_REVIEW', 'STAGED', 'PUBLISHED_TO_TESTERS']);
+const submittedStates = new Set([...activeStates, 'REJECTED', 'CANCELLED']);
 
 export function statusStore() {
   return getStore({ name: 'chrome-store-status', consistency: 'strong' });
@@ -47,11 +48,12 @@ export function confirmedVersions(status, previous, checkedAt = new Date().toISO
   const published = status.publishedItemRevisionStatus;
   const submitted = status.submittedItemRevisionStatus;
   const current = new Map();
-  if (submittedStates.has(submitted?.state)) {
-    for (const version of versionsFor(submitted)) current.set(version, submitted.state);
-  }
-  if (published?.state === 'PUBLISHED') {
-    for (const version of versionsFor(published)) current.set(version, 'PUBLISHED');
+  const pending = submittedStates.has(submitted?.state) ? versionsFor(submitted) : [];
+  const released = ['PUBLISHED', 'PUBLISHED_TO_TESTERS'].includes(published?.state) ? versionsFor(published) : [];
+  for (const version of pending) current.set(version, submitted.state);
+  for (const version of released) {
+    // A tester channel must not mask a pending public submission of the same version.
+    if (published.state === 'PUBLISHED' || !current.has(version)) current.set(version, published.state);
   }
   if (!current.size) throw new Error('Chrome Web Store did not report a versioned status');
 
@@ -64,15 +66,16 @@ export function confirmedVersions(status, previous, checkedAt = new Date().toISO
   }
   // A completed or removed submission is no longer an active review. Keep
   // the last good record when Google omits version data from an active revision.
-  if (!submitted || versionsFor(submitted).length) {
+  if ((!submitted || pending.length) && (!published || released.length)) {
     for (const [version, prior] of Object.entries(versions)) {
-      if (!current.has(version) && ['PENDING_REVIEW', 'STAGED'].includes(prior.state)) {
+      if (!current.has(version) && activeStates.has(prior.state)) {
         versions[version] = { state: 'INACTIVE', observedAt: checkedAt };
       }
     }
   }
   const recent = Object.entries(versions).sort((a, b) => b[1].observedAt.localeCompare(a[1].observedAt)).slice(0, 256);
-  return { checkedAt, versions: Object.fromEntries(recent) };
+  const publicVersions = published?.state === 'PUBLISHED' ? released : [];
+  return { checkedAt, publicVersions, versions: Object.fromEntries(recent) };
 }
 
 export async function syncConfirmedStoreStatus() {

@@ -8,8 +8,13 @@ show separately. The displayed dates are the first confirmed observations.
 
 For a new submitted release, give its entry an ID like `v1.0.18` and include a
 `[data-store-status]` label beside the UTC `time[data-review-submitted]`. The
-existing 24-hour rule clears Upcoming even if a review runs longer. A confirmed
-publication clears that entry immediately. Netlify keeps the last confirmed
+website keeps tracked releases in Upcoming while Google reports pending review,
+approval awaiting publication, or tester-only access. A public release moves
+to history automatically. Declined, canceled and inactive entries also move to
+history with their actual status. Older submission dates without a status label
+retain the 24-hour fallback. The website shows the public version(s) from the
+latest confirmed public channel and the last successful check in Mountain time.
+Visible tabs refresh the cached snapshot every five minutes. Netlify keeps the last confirmed
 snapshot during API failures. Check `/api/store-status` for the last successful
 check and the function log for the stage that failed.
 

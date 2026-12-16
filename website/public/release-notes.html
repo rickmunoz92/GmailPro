@@ -23,21 +23,21 @@
       <header class="release-intro">
         <h1>Release notes</h1>
         <p>What’s changed in Gmail Pro and what’s coming next.</p>
+        <p class="store-summary" data-store-summary hidden></p>
       </header>
 
       <section class="release-group" aria-labelledby="upcoming-releases">
         <h2 id="upcoming-releases">Upcoming</h2>
-        <!-- Add new notes here. A time element with datetime="YYYY-MM-DD" in
-             .release-meta moves the note to Chrome Web Store at midnight
-             Mountain time. For a confirmed Store submission, add data-review-submitted
-             to a UTC timestamp. It moves after 24 hours with its status intact. -->
+        <!-- Use the version ID, data-store-status and UTC submission time
+             together so the Store feed can move reviewed releases into history. -->
         <ol class="release-list" role="list">
-          <li class="release-entry" role="listitem" id="v1.0.17">
-            <div class="release-meta"><a class="release-version" href="#v1.0.17" aria-label="Version 1.0.17">1.0.17</a><span class="release-date"><span data-store-status>Submitted for review</span> <time data-review-submitted datetime="2026-12-10T05:46:29Z">December 9, 2026</time></span></div>
+          <li class="release-entry" role="listitem" id="v1.0.18">
+            <div class="release-meta"><a class="release-version" href="#v1.0.18" aria-label="Version 1.0.18">1.0.18</a><span class="release-date"><span data-store-status>Submitted for review</span> <time data-review-submitted datetime="2026-12-16T18:31:42Z">December 16, 2026</time></span></div>
             <div>
-              <h3>Smoother search and thread switching</h3>
-              <p>In Gmail Pro Mode, the search query stays visible when you open a message from results or suggestions. Clearing a search brings you back to your mailbox while keeping the Gmail Pro wordmark in place.</p>
-              <p>Archive and Snooze stay visually steady during brief thread switches. The header chevron uses your theme accent so it’s easier to spot.</p>
+              <h3>Go straight from setup to Gmail</h3>
+              <p>The new welcome page explains how Gmail Pro uses your data. Review the age requirements, Terms and Privacy Policy, then choose the blue <strong>Agree and enable Gmail Pro</strong> button to open Gmail. You can also decline and leave mail features paused.</p>
+              <p>New installations start with a two-line inbox and newest replies first. Auto BCC starts off. Gmail Pro keeps your saved preferences. To change settings or withdraw consent, open Chrome’s Extensions menu and choose Gmail Pro.</p>
+              <p>The main appearance setting is now called Gmail Pro Mode. This update also includes the search, toolbar and PDF improvements from versions <a href="#v1.0.16">1.0.16</a> and <a href="#v1.0.17">1.0.17</a>.</p>
             </div>
           </li>
         </ol>
@@ -46,8 +46,17 @@
       <section class="release-group" aria-labelledby="store-releases">
         <h2 id="store-releases">Chrome Web Store</h2>
         <ol class="release-list" role="list" reversed>
+          <li class="release-entry" role="listitem" id="v1.0.17">
+            <div class="release-meta"><a class="release-version" href="#v1.0.17" aria-label="Version 1.0.17">1.0.17</a><span class="release-date"><strong>Replaced</strong> Submitted <time data-review-submitted datetime="2026-12-10T05:46:29Z">December 9, 2026</time></span></div>
+            <div>
+              <h3>Smoother search and thread switching</h3>
+              <p>Google approved this version. Version 1.0.18 replaced it before publication.</p>
+              <p>In Gmail Pro Mode, the search query stays visible when you open a message from results or suggestions. Clearing a search brings you back to your mailbox while keeping the Gmail Pro wordmark in place.</p>
+              <p>Archive and Snooze stay visually steady during brief thread switches. The header chevron uses your theme accent so it’s easier to spot.</p>
+            </div>
+          </li>
           <li class="release-entry" role="listitem" id="v1.0.16">
-            <div class="release-meta"><a class="release-version" href="#v1.0.16" aria-label="Version 1.0.16">1.0.16</a><span class="release-date">Submitted <time data-review-submitted datetime="2026-12-09T01:56:54Z">December 8, 2026</time></span></div>
+            <div class="release-meta"><a class="release-version" href="#v1.0.16" aria-label="Version 1.0.16">1.0.16</a><span class="release-date"><strong>Replaced</strong> Submitted <time data-review-submitted datetime="2026-12-09T01:56:54Z">December 8, 2026</time></span></div>
             <div>
               <h3>One click to enable Gmail Pro</h3>
               <p>Google approved this version. Version 1.0.17 replaced it before publication.</p>
@@ -56,7 +65,7 @@
             </div>
           </li>
           <li class="release-entry" role="listitem" id="v1.0.15">
-            <div class="release-meta"><a class="release-version" href="#v1.0.15" aria-label="Version 1.0.15">1.0.15</a><time datetime="2026-12-08">December 8, 2026</time></div>
+            <div class="release-meta"><a class="release-version" href="#v1.0.15" aria-label="Version 1.0.15">1.0.15</a><span class="release-date"><strong>Published</strong> <time datetime="2026-12-08">December 8, 2026</time></span></div>
             <div>
               <h3>Settings and Gemini stay within reach</h3>
               <p>In Gmail Pro Mode, Quick Settings and Ask Gemini sit beside the header arrow when Gmail provides them and there’s room in the toolbar. Full Settings honors your collapsed header preference. Gemini fits beside the reading pane and follows Gmail Pro’s dark theme.</p>

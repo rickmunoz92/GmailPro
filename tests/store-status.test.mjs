@@ -39,3 +39,35 @@ test('rejects OAuth tokens with write access or an unknown scope', () => {
   assert.throws(() => checkedToken({ ...token, scope: `${readScope} https://www.googleapis.com/auth/chromewebstore` }));
   assert.throws(() => checkedToken({ ...token, scope: undefined }));
 });
+
+test('distinguishes public versions, tester releases, replacements and unsuccessful reviews', () => {
+  const publishedItemRevisionStatus = revision('PUBLISHED', '1.0.15');
+  const staged = confirmedVersions({ publishedItemRevisionStatus,
+    submittedItemRevisionStatus: revision('STAGED', '1.0.17') }, undefined, day);
+  const pending = confirmedVersions({ publishedItemRevisionStatus,
+    submittedItemRevisionStatus: revision('PENDING_REVIEW', '1.0.18') }, staged, later);
+  assert.deepEqual(pending.publicVersions, ['1.0.15']);
+  assert.equal(pending.versions['1.0.17'].state, 'INACTIVE');
+  assert.equal(pending.versions['1.0.18'].state, 'PENDING_REVIEW');
+  for (const state of ['CANCELLED', 'REJECTED', 'PUBLISHED_TO_TESTERS']) {
+    const result = confirmedVersions({ publishedItemRevisionStatus,
+      submittedItemRevisionStatus: revision(state, '1.0.18') }, pending, later);
+    assert.equal(result.versions['1.0.18'].state, state);
+    assert.deepEqual(result.publicVersions, ['1.0.15']);
+  }
+  const testers = confirmedVersions({ publishedItemRevisionStatus: revision('PUBLISHED_TO_TESTERS', '1.0.18') }, pending, later);
+  assert.deepEqual(testers.publicVersions, []);
+  assert.equal(testers.versions['1.0.18'].state, 'PUBLISHED_TO_TESTERS');
+  const live = confirmedVersions({ publishedItemRevisionStatus: revision('PUBLISHED', '1.0.18') }, testers, later);
+  assert.deepEqual(live.publicVersions, ['1.0.18']);
+  assert.equal(live.versions['1.0.15'].state, 'PUBLISHED');
+  assert.equal(live.versions['1.0.18'].state, 'PUBLISHED');
+});
+
+test('an unknown revision state cannot silently close a pending review', () => {
+  const result = confirmedVersions({
+    publishedItemRevisionStatus: revision('PUBLISHED', '1.0.15'),
+    submittedItemRevisionStatus: revision('ITEM_STATE_UNSPECIFIED', '1.0.18')
+  }, { versions: { '1.0.18': { state: 'PENDING_REVIEW', observedAt: day } } }, later);
+  assert.equal(result.versions['1.0.18'].state, 'PENDING_REVIEW');
+});
