@@ -96,6 +96,12 @@ the dedicated billing host. See [native compose QA](tests/floatingCompose-QA.md)
 
 ## Installation
 
+Keep only one Gmail Pro installation enabled per Chrome profile. If you also
+have the Chrome Web Store version, switch it off before loading the development
+copy. Two versions can compete for Gmail's toolbar and freeze a conversation.
+After switching, refresh existing Gmail tabs and check the active copy's Auto
+BCC settings before sending. Each installation has its own preferences.
+
 1. Clone this repository or download and extract its source ZIP.
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 3. Select **Load unpacked** and choose the folder containing `manifest.json`.

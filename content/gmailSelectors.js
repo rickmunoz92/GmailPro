@@ -140,6 +140,16 @@
     return main.closest(S.headerViewport).parentElement.previousElementSibling;
   };
 
+  // A detached recipient preview can appear directly under body while dragging.
+  // Never skip a mixed batch, a dialog closing, or a replacement mail pane.
+  app.isRecipientOverlayMutation = record => {
+    if (record.type !== 'childList' || record.target !== document.body) return false;
+    const { chip, recipientList, main } = app.selectors;
+    return [...record.addedNodes, ...record.removedNodes].every(node =>
+      node.nodeType === 1 && (node.matches(chip) || (node.matches(recipientList) && node.querySelector(chip))) &&
+      !node.querySelector(main));
+  };
+
   // Gmail sets/restores the document cursor when native message dragging
   // starts/ends. That inherited paint change cannot change our chrome layout.
   // Callers must request attributeOldValue; keep every other style declaration

@@ -1,5 +1,51 @@
 # Reading pane and persistent native actions — 0.9.0
 
+## Floating Reply all recipient moves — December 16, 2026
+
+Chrome tests reproduced extra work on focus changes and clicks when an
+expanded message lacked recipient details. A temporary recipient chip attached
+directly to the page also triggered conversation discovery. Auto BCC had already
+finished in the primary case. Turning it off did not eliminate the refreshes.
+The reported six-second delay has not been reproduced in live Gmail.
+
+### Regression checks
+
+Run `python3 scripts/serve-tests.py` and open the following local fixtures.
+
+- `/tests/readingPane.html` checks for zero toolbar measurements and heading
+  visibility checks during recipient changes with resolved, blocked, interrupted
+  and exhausted Details lookups. Closing a draft, leaving an inline form or
+  receiving fresh native details must still allow the header to update.
+- `/tests/autoBcc.html` checks exact To, Cc and Bcc membership, including a
+  temporary gap between removal and insertion, cancellation, moving the saved
+  Bcc address and a pending native confirmation.
+- `/tests/reverseThreads.html` checks that a detached recipient list does not
+  wake conversation subscribers and that a simultaneous pane replacement does.
+  `/tests/floatingCompose.html` covers the native Reply all handoff.
+
+### Synthetic timing comparison
+
+An isolated Chrome 159 run compared commit `098b8d4`, the fix and an
+extension-free control. The test loaded the manifest scripts and styles with
+synthetic settings, repeated the reading-pane fixture to 100 messages, left
+one Details lookup blocked by a floating draft and used one Auto BCC address.
+After one warm-up, seven pointer drags alternated between an autocomplete
+selection and an existing To recipient. The adapter faded the source, mounted
+a temporary chip under the page body and removed and inserted the recipient in
+separate tasks. No Gmail account or network access was involved.
+
+| Measurement | Before | After | Extension off |
+| --- | ---: | ---: | ---: |
+| Median pointer release to Cc insertion | 49.0 ms | 16.3 ms | 15.8 ms |
+| Median release to second animation frame after insertion | 81.2 ms | 48.6 ms | 47.9 ms |
+| Median main-thread task time across a drag | 108.5 ms | 32.0 ms | 18.8 ms |
+| Toolbar measurements across seven drags | 28 | 0 | 0 |
+
+The frame measurement approximates a rendering opportunity. The fixture
+controls the drop timing, so these numbers quantify extension overhead and
+cannot establish real Gmail latency. Keep regression assertions on work counts
+and recipient correctness to avoid machine-dependent timing failures.
+
 ## Recipient grouping recovery — November 10, 2026
 
 The formatter now requires the same complete recipient reconciliation before

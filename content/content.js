@@ -17,6 +17,11 @@
   let current = {};
   let changes = {};
   let unsubscribe = () => {};
+  // Store and unpacked installations have separate JS globals but share a
+  // document. A live owner vetoes a second start without exchanging settings
+  // or leaving a persistent marker behind when Chrome unloads the extension.
+  const ownerCheck = "gmail-pro-check-active";
+  const claimDocument = event => event.preventDefault();
   const settingsChanged = patch => {
     if (!alive) return;
     if (!loaded) Object.assign(changes, patch);
@@ -46,6 +51,10 @@
   };
   const startFeatures = () => {
     if (!alive || !accepted || !loaded || !entitled || running) return;
+    if (document.dispatchEvent?.(new Event(ownerCheck, { cancelable: true })) === false) return;
+    // Earlier releases have no owner check. Respect their active UI as well.
+    if (document.documentElement?.classList.contains("gmail-pro-apple-mail-mode")) return;
+    document.addEventListener(ownerCheck, claimDocument);
     running = true;
     if (idle) app.autoBcc.start(current);
     app.reverseThreads.start(current);
@@ -66,6 +75,7 @@
   const stopFeatures = () => {
     if (!running) return;
     running = false;
+    document.removeEventListener(ownerCheck, claimDocument);
     if (idle) app.autoBcc.stop();
     app.reverseThreads.stop();
     app.messageList.stop();

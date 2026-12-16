@@ -451,6 +451,22 @@
     next.append(envelope); await frame();
     assert(visual(t.list)[0] === next, "direct wrapper construction observed before paint");
   });
+  await test("a recipient dropdown cannot mask a simultaneous main pane replacement", async () => {
+    const t = thread(); enable(); await frame();
+    const dropdown = el("div", { role: "listbox" });
+    dropdown.append(el("span", { role: "option", "data-hovercard-id": "test@example.test" }));
+    let notifications = 0;
+    const unsubscribe = app.reverseThreads.subscribeConversation(() => notifications++);
+    try {
+      notifications = 0;
+      document.body.append(dropdown); await frame();
+      assert(!notifications, "an isolated recipient dropdown does not wake thread subscribers");
+      const replacement = el("div", { role: "main", id: "workspace" });
+      const next = thread(2, [], replacement);
+      main().replaceWith(dropdown, replacement); await frame();
+      assert(!isReversed(t.list) && isReversed(next.list) && notifications > 0, "mixed mutation releases old pane and orders replacement");
+    } finally { unsubscribe(); dropdown.remove(); }
+  });
   await test("replacement main discovers a deeply staged thread before paint", async () => {
     enable(); await frame();
     const replacement = el("div", { role: "main", id: "workspace" }); main().replaceWith(replacement); await frame();

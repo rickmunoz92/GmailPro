@@ -45,6 +45,41 @@
     }
     f.main.querySelector('.gs').append(popup); return popup;
   }
+  function floatingDraft() {
+    const dialog=document.createElement('section');
+    dialog.setAttribute('role','dialog');
+    dialog.innerHTML='<form><input type="hidden" name="composeid"><div role="listbox"><input role="combobox" aria-label="To recipients"></div><div role="listbox"><input role="combobox" aria-label="CC recipients"></div></form>';
+    workspace.append(dialog);
+    return dialog;
+  }
+  async function checkRecipientMove(f,dialog) {
+    const [to,cc]=dialog.querySelectorAll('[role="combobox"]');
+    const heading=f.main.querySelector('h2'), bounds=f.toolbar.getBoundingClientRect.bind(f.toolbar);
+    const visibility=heading.checkVisibility.bind(heading);
+    let reads=0, checks=0;
+    f.toolbar.getBoundingClientRect=()=>{reads++;return bounds();};
+    heading.checkVisibility=options=>{checks++;return visibility(options);};
+    const chip=document.createElement('span');
+    chip.setAttribute('role','option');chip.dataset.hovercardId='new@example.test';
+    chip.textContent='Synthetic contact';
+    const preview=chip.cloneNode(true);
+    try {
+      to.focus();
+      to.dispatchEvent(new KeyboardEvent('keydown',{key:'n',bubbles:true}));
+      to.before(chip);chip.click();await wait(0);
+      chip.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+      to.blur();chip.style.opacity='.4';await wait(0);
+      cc.focus();chip.remove();await wait(0);
+      cc.before(chip);chip.style.opacity='';cc.click();await wait(0);
+      assert(!reads && !checks,'recipient focus and clicks caused '+reads+' toolbar reads and '+checks+' heading checks');
+      // A detached drag preview is added and removed in separate tasks.
+      document.body.append(preview);await wait(0);preview.remove();await wait(0);
+      assert(!reads && !checks,'recipient preview caused '+reads+' toolbar reads and '+checks+' heading checks');
+      assert(document.activeElement===cc && chip.parentNode===cc.parentNode,'native destination retains focus and chip');
+    } finally {
+      preview.remove();delete f.toolbar.getBoundingClientRect;delete heading.checkVisibility;
+    }
+  }
   async function test(name, run) {
     try { await run(); reports.push(`PASS ${name}`); }
     catch(error) { reports.push(`FAIL ${name}: ${error.message}`); }
@@ -183,6 +218,22 @@
     window.dispatchEvent(new Event('resize')); await settle(); assert(toggles===2,'no repeated details gestures');
     app.readingPane.stop(); assert(summary.innerHTML===before,'exact merged native markup restored');people[0].click();assert(clicks===1,'native contact listener retained');
   });
+  await test('a second toolbar owner cannot cause endless repositioning',async()=>{
+    const f=fixture();start();await settle();
+    const group=f.toolbar.querySelector('.gmail-pro-message-actions'),other=group.cloneNode(true);
+    group.after(other);await settle();
+    assert(!group.isConnected && other.isConnected,'yield to an older copy that ignores startup ownership');
+    assert(f.toolbar.querySelectorAll('.gmail-pro-message-actions').length===1,'only one action group remains');
+  });
+  await test('equivalent recipient text from another renderer does not provoke a rewrite',async()=>{
+    const f=fixture(),summary=recipients(f);
+    f.footer.remove();start();await settle();
+    const original=summary.textContent;
+    for(const node of [...summary.childNodes])if(node.nodeType===Node.TEXT_NODE)node.replaceWith(node.cloneNode());
+    const rendered=[...summary.childNodes];
+    await settle();
+    assert(summary.textContent===original && rendered.every((node,i)=>node===summary.childNodes[i]),'identical recipient markup stays in place');
+  });
   await test('native recipients stay visible while waiting for matching native details',async()=>{
     const f=fixture(), summary=recipients(f,['To','BCC']);f.main.querySelector('.ajA').remove();
     const details=f.main.querySelector('.ajy');details.setAttribute('role','button');
@@ -311,8 +362,50 @@
     await settle();
     delete f.toolbar.getBoundingClientRect;
     assert(geometryReads===0,'exhausted recipient fallback does not refresh chrome during ordinary presses');
+    const draft=floatingDraft();await settle();await checkRecipientMove(f,draft);
     controls[0].click();await settle();assert(attempts===3,'native Details still works');
     app.readingPane.stop();assert(showingNative(summary,original),'OFF preserves native summary');
+  });
+  for(const state of ['resolved','blocked','suppressed']) await test('floating recipient changes leave '+state+' message details idle',async()=>{
+    const f=fixture(),summary=recipients(f),popup=f.main.querySelector('.ajA'),control=f.main.querySelector('.ajy');
+    if(state!=='resolved')popup.remove();
+    control.setAttribute('role','button');
+    let toggles=0;
+    control.addEventListener('click',()=>{
+      toggles++;
+      if(state==='blocked'){control.closest('.gs').append(popup);popup.hidden=toggles===2;}
+    });
+    let draft;
+    if(state!=='suppressed')draft=floatingDraft();
+    start();await settle();
+    if(state==='suppressed'){
+      assert(toggles===1,'a probe started before user interaction');
+      draft=floatingDraft();draft.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await settle();
+    }
+    await checkRecipientMove(f,draft);
+    assert(toggles===(state==='suppressed'?1:0),'no automatic Details gesture while editing');
+    draft.remove();await settle();
+    if(state==='blocked')assert(toggles===2 && summary.textContent.startsWith('To: '),'closing the draft releases deferred Details');
+    if(state==='suppressed'){
+      control.closest('.gs').append(popup);await settle();
+      assert(toggles===1 && summary.textContent.startsWith('To: '),'late native Details still updates a suppressed header');
+    }
+  });
+  await test('inline addressing focus stays local and leaving the form wakes deferred Details',async()=>{
+    const f=fixture(),summary=recipients(f),popup=f.main.querySelector('.ajA'),control=f.main.querySelector('.ajy');
+    popup.remove();control.setAttribute('role','button');
+    const draft=floatingDraft();draft.setAttribute('role','region');
+    const [to,cc]=draft.querySelectorAll('[role="combobox"]');
+    let toggles=0;
+    control.addEventListener('click',()=>{if(++toggles===1)control.closest('.gs').append(popup);popup.hidden=toggles===2;});
+    to.focus();start();await settle();
+    let reads=0;const bounds=f.toolbar.getBoundingClientRect.bind(f.toolbar);
+    f.toolbar.getBoundingClientRect=()=>{reads++;return bounds();};
+    cc.focus();cc.click();await settle();
+    delete f.toolbar.getBoundingClientRect;
+    assert(!reads && !toggles,'focus inside the form does not wake the thread');
+    cc.blur();await settle();
+    assert(toggles===2 && summary.textContent.startsWith('To: '),'leaving the form resumes Details');
   });
   await test('composer focus and an unrelated popup defer work until both blockers clear',async()=>{
     const f=fixture(),summary=recipients(f);f.main.querySelector('.ajA').remove();

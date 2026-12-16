@@ -315,6 +315,7 @@
   function queue(mutations) {
     let relevant = false;
     for (const mutation of mutations) {
+      if (app.isRecipientOverlayMutation(mutation)) continue;
       if (mutation.target instanceof Element && mutation.target.closest(S.threadList) &&
           active.has(mutation.target.closest(S.threadList))) continue;
       relevant = true;

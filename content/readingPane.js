@@ -27,6 +27,8 @@
   const recipientStates = new Map();
   let recipientTables = new WeakMap(), retiredRecipients = new WeakMap();
   let recipientProbe;
+  const recipientFocusBlocker = 'form, [contenteditable], [role="dialog"], [role="menu"]';
+  let watchingRecipientBlockers = false;
   const emailContacts = new Map();
   const emailContactSelector = '.gE :is(.gD, .hb .g2):is([email], [data-hovercard-id])';
   let emailCopyContext, emailCopyNotice, emailCopyTimer;
@@ -682,7 +684,7 @@
   }
 
   function recipientBlocked() {
-    return document.hidden || document.activeElement?.closest('form, [contenteditable], [role="dialog"], [role="menu"]') ||
+    return document.hidden || document.activeElement?.closest(recipientFocusBlocker) ||
       recipientBlockers().length;
   }
 
@@ -727,20 +729,40 @@
     if (interrupted) wakeRecipientFields();
   }
 
-  function wakeRecipientFields() {
-    if ([...recipientStates.keys()].some(summary => !recipientSummaries.has(summary))) schedule();
+  function canProbeRecipients(state) {
+    return !state.suppressed && !state.retryTimer && state.attempts < 2 && !recipientSummaries.has(state.summary);
+  }
+
+  function hasPendingRecipientFields() {
+    if (recipientStates.size === recipientSummaries.size) return false;
+    for (const state of recipientStates.values()) if (canProbeRecipients(state)) return true;
+    return false;
+  }
+
+  function wakeRecipientFields(event) {
+    // Route changes must still invalidate delayed attempts against a retained header.
+    if (event?.type === 'hashchange' || event?.type === 'popstate') {
+      if (recipientStates.size > recipientSummaries.size) schedule();
+      return;
+    }
+    // A floating draft can briefly leave focus on the body during a drag.
+    // Its existing visibility/removal watch owns resumption, not each blur.
+    if (event && event.type !== 'visibilitychange') {
+      const next = event.type === 'focusout' ? event.relatedTarget : event.target;
+      if (watchingRecipientBlockers || next?.closest?.(recipientFocusBlocker)) return;
+    }
+    if (!recipientProbe && hasPendingRecipientFields()) schedule();
   }
 
   function recipientFocusChanged(event) {
     const probe = recipientProbe;
     if (probe && event.type === 'focusin' && event.target !== probe.focus && event.target !== probe.control &&
         !event.target.closest('.ajA') && !probe.state.header.contains(event.target)) interruptRecipientProbe();
-    wakeRecipientFields();
+    wakeRecipientFields(event);
   }
 
   function prepareRecipientFields(state) {
-    if (recipientProbe || pendingFiling || state.suppressed || state.retryTimer || state.attempts >= 2 ||
-        !recipientStateCurrent(state)) return false;
+    if (recipientProbe || pendingFiling || !canProbeRecipients(state) || !recipientStateCurrent(state)) return false;
     const control = recipientControl(state.summary);
     if (!visible(control) || !usable(control) || recipientBlocked()) return false;
     state.attempts++;
@@ -776,7 +798,7 @@
       const signature = fields && state.identity + JSON.stringify(fields);
       const addresses = [...summary.querySelectorAll('.g2')].map(contactAddress).join('\n');
       if (intact && signature === change.signature && addresses === change.addresses && summary.textContent === change.text) continue;
-      if (intact) summary.replaceChildren(...change.before);
+      if (intact && change.before !== change.after) summary.replaceChildren(...change.before);
       else for (const contact of change.generated) if (summary.contains(contact)) contact.remove();
       recipientSummaries.delete(summary);
     }
@@ -812,8 +834,12 @@
           after.push(contact);
         });
       }
-      summary.replaceChildren(...after);
-      recipientSummaries.set(summary, { before, after, signature: state.identity + JSON.stringify(fields),
+      // A second renderer can recreate equivalent text nodes around the same
+      // contacts. Replacing them in response would wake each observer forever.
+      const unchanged = before.length === after.length && before.every((node, i) =>
+        node === after[i] || (node.nodeType === Node.TEXT_NODE && node.isEqualNode(after[i])));
+      if (!unchanged) summary.replaceChildren(...after);
+      recipientSummaries.set(summary, { before, after: unchanged ? before : after, signature: state.identity + JSON.stringify(fields),
         addresses: [...summary.querySelectorAll('.g2')].map(contactAddress).join('\n'), text: summary.textContent, generated });
     }
   }
@@ -866,8 +892,9 @@
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.type === "keydown" ? !["Enter", " "].includes(event.key) : event.button !== 0) return;
     const node = event.target.closest(emailContactSelector);
+    if (!node) return;
     const shell = app.reverseThreads.currentConversation()?.heading.closest(S.readingShell);
-    if (!node || !shell?.contains(node) || !node.closest(S.threadMessage) || !ownsChrome(node) || !visible(node)) return;
+    if (!shell?.contains(node) || !node.closest(S.threadMessage) || !ownsChrome(node) || !visible(node)) return;
     const address = contactAddress(node);
     if (!address) return;
     // Stop Gmail's contact card / message toggle only for this copy gesture.
@@ -964,7 +991,7 @@
   }
 
   function observeMutations(records) {
-    records = records.filter(record => !app.isNativeCursorMutation(record));
+    records = records.filter(record => !app.isNativeCursorMutation(record) && !app.isRecipientOverlayMutation(record));
     // Ignore list hover/focus/presentation classes. Only native selected/read
     // transitions can start or finish a visit; chrome keeps its existing watch.
     if (records.some(record => record.type !== "attributes" || record.attributeName !== "class" ||
@@ -980,6 +1007,7 @@
   }
 
   function watch(current, threadLabels, activeShell) {
+    watchingRecipientBlockers = false;
     for (const label of [...threadLabels, ...document.querySelectorAll(S.nativeNotice)]) if (ownsChrome(label)) {
       observer.observe(label, { childList: true, subtree: true, characterData: true });
     }
@@ -1018,12 +1046,14 @@
       observer.observe(details, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true,
         attributeFilter: ["email", "data-hovercard-id", "style", "class", "hidden", "aria-hidden"] });
     }
-    if ([...recipientStates.values()].some(state => !state.suppressed && state.attempts < 2 && !recipientSummaries.has(state.summary))) {
-      for (const blocker of recipientBlockers()) for (let node = blocker; node; node = node.parentElement) {
+    if (hasPendingRecipientFields()) {
+      const blockers = recipientBlockers();
+      watchingRecipientBlockers = blockers.length > 0;
+      for (const blocker of blockers) for (let node = blocker; node; node = node.parentElement) {
         // Do not replace the richer subtree watches for headers/Details.
         if (shell.contains(node) && node.matches('.gE, .gs > .ajA')) continue;
         observer.observe(node, { childList: true, attributes: true, attributeOldValue: true,
-          attributeFilter: ["style", "class", "hidden", "aria-hidden"] });
+          attributeFilter: ["style", "class", "hidden", "aria-hidden", "inert", "open", "role"] });
         if (node === document.body) break;
       }
     }
@@ -1058,6 +1088,11 @@
       if (!enabled) return;
       shell = app.reverseThreads.currentConversation()?.heading.closest(S.readingShell);
       current = shell ? context(shell) : null;
+      // Older installations can start after us without checking ownership.
+      // Yield instead of repeatedly moving two groups into the same slot.
+      if (current && [...current.toolbar.querySelectorAll('.gmail-pro-message-actions:has(> button[data-gp-message-action])')].some(node => node !== group)) {
+        return stop();
+      }
       updateRecipientLabels(shell);
       updateEmailContacts(shell);
       if (!current?.actions.size) { group?.remove(); return; }
@@ -1132,6 +1167,7 @@
     for (const type of ["hashchange", "popstate", "blur"]) window.removeEventListener(type, cancelRead);
     unsubscribe?.(); unsubscribe = undefined;
     observer?.disconnect(); observer = undefined;
+    watchingRecipientBlockers = false;
     restoreThreadLabels();
     updateRecipientLabels(null);
     recipientTables = new WeakMap(); retiredRecipients = new WeakMap();

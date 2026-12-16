@@ -76,13 +76,16 @@
       boxes.BCC.focus();
     });
     fields.append(reveal);
+    function expandRecipients() {
+      expansions++; fields.hidden = false; summary.hidden = true; boxes.To.focus();
+      onExpand?.();
+    }
     // Live Gmail's inline header needs focus; .click() alone does nothing.
     // Render in a later task to catch premature focus restoration regressions.
     summary.addEventListener("focus", () => {
       setTimeout(() => {
         if (!summary.isConnected || document.activeElement !== summary) return;
-        expansions++; fields.hidden = false; summary.hidden = true; boxes.To.focus();
-        onExpand?.();
+        expandRecipients();
         // Gmail's delayed initial editor autofocus can land between expansion
         // and BCC reveal. Returning to it after reveal collapses the addressing UI.
         setTimeout(() => {
@@ -105,7 +108,7 @@
     (editorInForm ? form : region).append(editor);
     document.getElementById(floating ? "floating" : "workspace").append(region);
     if (focus) (inline ? editor : boxes.To).focus();
-    return { form, region, editor, boxes, fields, addChip, showBcc, compactRecipients,
+    return { form, region, editor, boxes, fields, rows, addChip, showBcc, compactRecipients, expandRecipients,
       get attempts() { return attempts; }, get reveals() { return reveals; }, get expansions() { return expansions; },
       chips: () => [...rows.BCC.querySelectorAll('[role="option"]')],
       close: () => region.remove() };
@@ -204,6 +207,65 @@
     draft.showBcc();
     await settle();
     assert(draft.attempts === 0 && draft.chips().length === 0, "duplicate rechecked before commit");
+  });
+  function membership(draft, expected) {
+    for (const kind of ["To", "CC", "BCC"]) {
+      const actual = [...draft.rows[kind].querySelectorAll('[role="option"]')].map(chip => chip.dataset.hovercardId);
+      assert(actual.sort().join(",") === [...expected[kind]].sort().join(","), kind + " has exactly the expected recipients");
+    }
+    assert(draft.editor.textContent === "Synthetic body must remain unchanged", "draft body preserved");
+  }
+  // The fixture owns the move, just as Gmail does. Split removal and insertion
+  // across tasks so observers can see a transient absence and a rebuilt chip.
+  async function transfer(draft, from, to, email, cancel = false) {
+    const source = [...draft.rows[from].querySelectorAll('[role="option"]')].find(chip => chip.dataset.hovercardId === email);
+    source.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    source.style.opacity = ".4";
+    const target = draft.boxes[cancel ? from : to];
+    target.focus();
+    target.dispatchEvent(new PointerEvent(cancel ? "pointercancel" : "pointerup", { bubbles: true }));
+    if (cancel) source.style.opacity = "";
+    else {
+      source.remove();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      draft.addChip(to, email);
+    }
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assert(document.activeElement === target, "recipient focus retained");
+  }
+  await test("expanded floating Reply all preserves exact membership across repeated and cancelled transfers", async () => {
+    const sender = "sender@example.test", copy = "copy@example.test", added = "new@example.test";
+    const draft = compose({ mode: "reply all", floating: true, identity: "moving", initial: { To: [sender], CC: [copy] } });
+    await settle();
+    draft.expandRecipients();
+    const to = draft.boxes.To;
+    to.value = "new"; to.dispatchEvent(new Event("input", { bubbles: true }));
+    const match = element("span", { role: "option" });
+    match.onclick = () => { draft.addChip("To", added); to.value = ""; match.remove(); };
+    draft.form.append(match); match.click();
+    membership(draft, { To: [sender, added], CC: [copy], BCC: [address] });
+    await transfer(draft, "To", "CC", added);
+    membership(draft, { To: [sender], CC: [copy, added], BCC: [address] });
+    await transfer(draft, "To", "CC", sender);
+    membership(draft, { To: [], CC: [copy, added, sender], BCC: [address] });
+    await transfer(draft, "CC", "To", added);
+    await transfer(draft, "To", "CC", added, true);
+    membership(draft, { To: [added], CC: [copy, sender], BCC: [address] });
+    await transfer(draft, "BCC", "To", address);
+    await transfer(draft, "To", "CC", address);
+    await transfer(draft, "CC", "BCC", copy);
+    membership(draft, { To: [added], CC: [sender, address], BCC: [copy] });
+    assert(draft.attempts === 1, "moving the saved BCC never reinserts it");
+  });
+  await test("a transfer during pending BCC confirmation does not steal focus or duplicate recipients", async () => {
+    const sender = "sender@example.test";
+    const draft = compose({ floating: true, delayed: true, initial: { To: [sender], CC: [], BCC: [] } });
+    await Promise.resolve();
+    assert(draft.attempts === 1 && !draft.chips().length, "one native BCC commit in flight");
+    await transfer(draft, "To", "CC", sender);
+    await settle();
+    membership(draft, { To: [], CC: [sender], BCC: [address] });
+    assert(draft.attempts === 1 && document.activeElement === draft.boxes.CC, "late confirmation leaves Cc active");
   });
   for (const count of [2, 3]) await test(`${count} simultaneous compose windows`, async () => {
     const drafts = Array.from({ length: count }, () => compose({ floating: true }));
