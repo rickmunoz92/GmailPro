@@ -116,6 +116,15 @@
     mount.firstElementChild.firstElementChild.append(host);const region=host.firstElementChild;region.firstElementChild.focus();await wait(20);addForm(region);await wait(220);
     assert(host.querySelectorAll('[data-hovercard-id]').length===1,'nested form discovered');
   });
+  await test('floating reply finds an already mounted form beside a nested editor region',async()=>{
+    startBcc();
+    const host=document.createElement('div');host.setAttribute('role','dialog');host.dataset.composeId='test-'+(++serial);
+    host.innerHTML='<div role="region"><div contenteditable="true" role="textbox">Signature</div></div>';
+    const body=host.querySelector('[contenteditable]');addForm(host);
+    mount.firstElementChild.firstElementChild.append(host);body.focus();await wait(220);
+    assert(host.querySelectorAll('[data-hovercard-id="archive@example.com"]').length===1,'sibling form discovered');
+    assert(document.activeElement===body,'editor keeps focus');
+  });
   await test('existing recipient suppresses duplicate addition',async()=>{
     startBcc();const host=draft();host.querySelector('[aria-label="To recipients"]').value='archive@example.com';await wait(220);assert(!host.querySelector('[data-hovercard-id]'),'no duplicate');
   });

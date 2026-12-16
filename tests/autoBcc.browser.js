@@ -19,7 +19,7 @@
     return node;
   }
   function compose({ mode = "new", initial = {}, floating = false, delayed = false, deferReveal = false,
-    deferCompaction = false, reject = false, focus = true, identity, onExpand, editorInForm = false } = {}) {
+    deferCompaction = false, deferExpansion = false, reject = false, focus = true, identity, onExpand, editorInForm = false } = {}) {
     const region = element("section", { role: "region" });
     if (identity) region.setAttribute("data-compose-id", identity);
     const form = element("form");
@@ -83,6 +83,7 @@
     // Live Gmail's inline header needs focus; .click() alone does nothing.
     // Render in a later task to catch premature focus restoration regressions.
     summary.addEventListener("focus", () => {
+      if (deferExpansion) return;
       setTimeout(() => {
         if (!summary.isConnected || document.activeElement !== summary) return;
         expandRecipients();
@@ -134,6 +135,101 @@
       assert(document.activeElement === (mode === "new" ? draft.boxes.To : draft.editor), "focus restored");
     });
   }
+  await test("compact Reply all can mount recipient inputs only after header activation", async () => {
+    const draft = compose({ mode: "reply all", floating: true, initial: { To: ["sender@example.com"], CC: ["copy@example.com"] },
+      onExpand: () => draft.form.append(draft.fields) });
+    draft.fields.remove();
+    await settle();
+    assert(draft.expansions === 1 && draft.attempts === 1, "activate the summary before waiting for inputs");
+    membership(draft, { To: ["sender@example.com"], CC: ["copy@example.com"], BCC: [address] });
+    assert(document.activeElement === draft.editor, "return to the message body");
+  });
+  await test("a reply revealed by its parent resumes when Gmail focuses the editor", async () => {
+    const draft = compose({ mode: "reply", focus: false });
+    draft.region.hidden = true;
+    await settle();
+    assert(!draft.attempts, "no hidden insertion");
+    draft.region.hidden = false;
+    draft.editor.focus();
+    await settle();
+    assert(draft.attempts === 1 && draft.chips().length === 1, "resume without any form mutation");
+    assert(document.activeElement === draft.editor, "body retains focus");
+  });
+  await test("a Cc match mounted with the reply inputs prevents an automatic copy", async () => {
+    const draft = compose({ mode: "reply all", initial: { To: ["sender@example.com"], CC: [address] },
+      onExpand: () => draft.form.append(draft.fields) });
+    draft.fields.remove();
+    await settle();
+    assert(draft.expansions === 1 && !draft.attempts && !draft.reveals, "recheck the expanded fields before adding BCC");
+    membership(draft, { To: ["sender@example.com"], CC: [address], BCC: [] });
+    assert(document.activeElement === draft.editor, "retain editor focus");
+  });
+  await test("Gmail editor autofocus interrupts the first compact header activation", async () => {
+    const draft = compose({ mode: "reply all", floating: true });
+    const summary = draft.form.querySelector("[tabindex]");
+    let visits = 0;
+    summary.addEventListener("focus", () => {
+      if (++visits === 1) queueMicrotask(() => draft.editor.focus());
+    });
+    await settle();
+    assert(visits === 2 && draft.attempts === 1 && draft.chips().length === 1, "recover once before committing");
+    assert(document.activeElement === draft.editor && draft.fields.hidden, "compact with body focus");
+  });
+  await test("Gmail re-collapses the header before a deferred BCC row arrives", async () => {
+    const draft = compose({ mode: "reply", floating: true, deferReveal: true });
+    draft.rows.BCC.remove();
+    await settle();
+    draft.compactRecipients();
+    await settle();
+    assert(draft.expansions === 1 && !draft.attempts, "hold recovery until the native row exists");
+    draft.fields.append(draft.rows.BCC);
+    draft.showBcc();
+    await settle();
+    assert(draft.reveals === 1 && draft.attempts === 1 && draft.chips().length === 1, "use the revealed row without toggling BCC twice");
+    assert(document.activeElement === draft.editor, "retain editor focus");
+  });
+  await test("Gmail repeatedly interrupts expansion without causing a focus loop", async () => {
+    const draft = compose({ mode: "reply", floating: true });
+    let visits = 0;
+    draft.form.querySelector("[tabindex]").addEventListener("focus", () => {
+      if (++visits <= 4) queueMicrotask(() => draft.editor.focus());
+    });
+    await settle();
+    assert(visits === 2 && !draft.attempts && document.activeElement === draft.editor, "at most one recovery");
+    const other = compose({ floating: true });
+    await settle();
+    assert(other.attempts === 1 && document.activeElement === other.boxes.To, "other drafts remain usable");
+  });
+  await test("an unresponsive reply header releases the caret while late fields remain eligible", async () => {
+    const draft = compose({ mode: "reply all", floating: true, deferExpansion: true });
+    const header = draft.form.querySelector("[tabindex]");
+    const top = bodyOffset(draft), selection = document.getSelection();
+    selection.collapse(draft.editor.firstChild, 0);
+    await Promise.resolve();
+    assert(document.activeElement === header, "header activation pending");
+    await new Promise(resolve => setTimeout(resolve, 90));
+    assert(document.activeElement === draft.editor && selection.focusOffset === 0 && !draft.attempts,
+      "body ready within 100ms even while waiting for recipients");
+    draft.editor.firstChild.insertData(0, "Hi ");
+    selection.collapse(draft.editor.firstChild, 3);
+    header.hidden = true;
+    draft.fields.hidden = false;
+    await settle();
+    assert(draft.attempts === 1 && draft.chips().length === 1, "late native fields still get one BCC");
+    assert(document.activeElement === draft.editor && selection.focusOffset === 3 &&
+      draft.editor.textContent.startsWith("Hi ") && draft.fields.hidden && bodyOffset(draft) === top,
+      "typing, caret and compact body position survive");
+  });
+  await test("recipient metadata in a quoted body cannot activate a header", async () => {
+    const draft = compose({ mode: "reply", editorInForm: true });
+    draft.fields.remove();
+    const fake = draft.form.querySelector("[tabindex]");
+    draft.editor.append(fake);
+    let clicked = false;
+    fake.onclick = () => { clicked = true; };
+    await settle();
+    assert(!clicked && !draft.expansions && !draft.attempts && document.activeElement === draft.editor, "ignore quoted controls");
+  });
   await test("two ready BCC addresses commit before paint with one focus handoff", async () => {
     app.autoBcc.update({ bccAddress: list });
     const draft = compose({ floating: true });
@@ -146,15 +242,16 @@
     assert(focusChanges.length === 2 && focusChanges[0] === draft.boxes.BCC && focusChanges[1] === draft.boxes.To,
       "one visit to BCC and one return to To");
   });
-  await test("reply recipient setup finishes before an intermediate header paints", async () => {
+  for (const floating of [false, true]) await test(`${floating ? "floating Reply all" : "inline Reply"} finishes before an intermediate header paints`, async () => {
     app.autoBcc.update({ bccAddress: list });
-    const draft = compose({ mode: "reply" });
+    const draft = compose({ mode: floating ? "reply all" : "reply", floating });
+    const top = bodyOffset(draft);
     let sampledFrames = 0;
     let intermediateFrames = 0;
     let frame;
     const sample = () => {
       sampledFrames++;
-      if (!draft.fields.hidden) intermediateFrames++;
+      if (!draft.fields.hidden || bodyOffset(draft) !== top) intermediateFrames++;
       frame = requestAnimationFrame(sample);
     };
     frame = requestAnimationFrame(sample);
@@ -162,7 +259,7 @@
       await settle();
       assert(draft.chips().length === 2, "both BCC addresses committed");
       assert(sampledFrames > 0, "browser rendered frames during setup");
-      assert(intermediateFrames === 0, "no expanded header frames");
+      assert(draft.expansions === 1 && intermediateFrames === 0, "one activation, no expanded or shifted frames");
       assert(draft.fields.hidden && document.activeElement === draft.editor, "compact header and editor focus restored");
     } finally { cancelAnimationFrame(frame); }
   });

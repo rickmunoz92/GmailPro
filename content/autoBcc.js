@@ -7,6 +7,7 @@
   const active = new Map();
   const queued = new Set();
   const draftTimeout = 5000;
+  const replyFocusLimitMs = 50;
   const maxAttemptsPerTurn = 2;
   const turnBudgetMs = 8;
   // Session-only decisions for Gmail's native data-compose-id. The native
@@ -78,7 +79,8 @@
 
   function recipientSummary(form) {
     const summaries = [...form.querySelectorAll(S.summary)]
-      .filter(node => visible(node) && node.querySelector(S.summaryRecipient));
+      .filter(node => !node.closest(S.editor) && !node.querySelector(S.editor) &&
+        node.querySelector(S.summaryRecipient) && visible(node));
     return summaries.length === 1 ? summaries[0] : null;
   }
 
@@ -177,6 +179,8 @@
   }
 
   function restoreHeaderFocus(state) {
+    clearTimeout(state.replyFocusTimer);
+    state.replyFocusTimer = null;
     const focus = state.headerFocus;
     state.headerFocus = null;
     const ownedFocus = focusOwner === state;
@@ -199,8 +203,12 @@
     focusOwner = state;
     const focused = document.activeElement;
     // Gmail may finish its initial editor autofocus after we expand a reply.
-    if (!state.headerFocus || (focused?.matches(S.editor) && state.form.closest(S.region)?.contains(focused))) {
-      state.headerFocus = captureFocus();
+    const fromBody = focused?.matches(S.editor) && state.form.closest(S.region)?.contains(focused);
+    if (!state.headerFocus || fromBody) state.headerFocus = captureFocus();
+    if (fromBody && state.replyFocusTimer == null) {
+      // An unresponsive header must not hold the caret for the recipient timeout.
+      // Leave the observer alive so late fields can still complete normally.
+      state.replyFocusTimer = setTimeout(() => restoreHeaderFocus(state), replyFocusLimitMs);
     }
   }
 
@@ -208,6 +216,13 @@
     if (!event.isTrusted) return;
     const form = event.target.closest?.(S.form);
     const state = active.get(form);
+    // Return the first keystroke to the editor before the browser inserts text.
+    // A pointer action or explicit navigation still hands control to the user.
+    if (event.type === "keydown" && state?.replyFocusTimer != null && state === focusOwner &&
+        event.key !== "Tab" && event.key !== "Escape") {
+      restoreHeaderFocus(state);
+      return;
+    }
     if (state?.restoreLayout) releaseHeaderLayout(state);
     if (!focusOwner) return;
     focusOwner.headerFocus = null;
@@ -218,7 +233,7 @@
     if (!bccCommitted(state)) return false;
     state.awaiting = null;
     state.revealed = false;
-    state.expanded = false;
+    state.headerAttempts = 0;
     remember(state);
     return true;
   }
@@ -252,7 +267,12 @@
       if (state.awaiting && !confirm(state)) return; // One native commit in flight.
       if (state.cursor === state.addresses.length) return complete(state);
       const recipientInputs = inputs(state.form);
-      if (!recipientInputs.length) {
+      const fieldsVisible = recipientInputs.some(visible);
+      const summary = !fieldsVisible && recipientSummary(state.form);
+      // Without known inputs only a native compact header is actionable. Leave
+      // other layouts (including unrecognized recipient labels) untouched.
+      if (!recipientInputs.length && (!summary || !summary.matches("div") ||
+          state.form.querySelector('input[role="combobox"]'))) {
         if (state.revealed || continuing) restoreHeaderFocus(state);
         return;
       }
@@ -310,8 +330,8 @@
         }
         return true;
       }
-      const reveal = [...state.form.querySelectorAll(S.addBcc)].filter(visible);
-      if (reveal.length === 1 && !state.revealed && recipientInputs.some(visible)) {
+      const reveal = fieldsVisible && !state.revealed ? [...state.form.querySelectorAll(S.addBcc)].filter(visible) : [];
+      if (reveal.length === 1) {
         holdHeaderFocus(state);
         state.revealed = true;
         // Keep the same return caret through both reveal and commit.
@@ -319,20 +339,24 @@
         schedule(state);
         return;
       }
-      if (state.revealed) {
-        // Gmail can render BCC later. Return focus now and let the observer
-        // resume insertion when the input arrives.
-        return restoreHeaderFocus(state);
-      }
-      const summary = !state.expanded && recipientSummary(state.form);
-      if (summary) {
+      // A compact reply may have only a recipient summary until it gets focus.
+      // Gmail's editor autofocus can interrupt expansion or collapse the header
+      // during a deferred reveal. Allow one recovery in this draft only, never
+      // a second Bcc toggle or another submission of an unconfirmed address.
+      const inBody = document.activeElement?.matches(S.editor) &&
+        state.form.closest(S.region)?.contains(document.activeElement);
+      const recover = state.headerAttempts === 1 && inBody && (focusOwner === state || state.revealed);
+      // Native expansion can run in the next task and requires continued focus.
+      if (summary === document.activeElement && focusOwner === state) return;
+      const waitingForRow = state.revealed && !recipientInputs.some(input => input.matches(S.bccInput));
+      if (summary && !waitingForRow && (!state.headerAttempts || recover)) {
         holdHeaderFocus(state);
         holdHeaderLayout(state);
-        state.expanded = true;
+        state.headerAttempts++;
         summary.focus({ preventScroll: true });
-        summary.click();
+        if (document.activeElement === summary) summary.click();
         schedule(state);
-      } else if (continuing) {
+      } else if (state.revealed || continuing || inBody) {
         restoreHeaderFocus(state);
       }
     } catch {
@@ -391,7 +415,7 @@
       release(previous);
     }
     const prior = identity && identities.get(identity);
-    const state = { form, identity, addresses, cursor: 0, status: "pending",
+    const state = { form, identity, addresses, cursor: 0, headerAttempts: 0, status: "pending",
       expiresAt: performance.now() + draftTimeout, ...prior };
     remember(state);
     seen.set(form, state);
@@ -481,9 +505,17 @@
     }
     const form = event.target.closest(S.form);
     const region = event.target.closest(S.region);
+    const host = region?.closest('[role="dialog"]') || region;
     if (form) discover(form);
-    else if (region) scan(region);
-    if (region) watchIncompleteHost(region.closest('[role="dialog"]') || region);
+    else if (host) scan(host); // The form can be a sibling of the focused editor region.
+    if (host) watchIncompleteHost(host);
+    // Showing the dialog or focusing the body need not mutate the addressing
+    // form. Wake only unfinished setup, leaving confirmed recipients alone.
+    if (host && event.target.matches(S.editor)) {
+      for (const state of active.values()) {
+        if (state.status === "pending" && !state.awaiting && host.contains(state.form)) schedule(state);
+      }
+    }
   }
 
   function update(next) {
